@@ -1,0 +1,258 @@
+import { render } from '@testing-library/react'
+import type { StyleSpecification } from 'maplibre-gl'
+import { StrictMode } from 'react'
+import { madeUpRoutesReply } from '../../api/madeUpReplies'
+import { PLAIN_STYLE } from './mapBackground'
+import TripMap, { type TripMapProps } from './TripMap'
+
+// Stands in for MapLibre, which can't draw in jsdom. e2e/map.spec.ts tests the real one. This is
+// for what a browser test can't bring about or see.
+const { maps, MadeUpMap, MadeUpError } = vi.hoisted(() => {
+  type Listener = (event: unknown) => void
+  const maps: MadeUpMap[] = []
+  class MadeUpError extends Error {}
+  class MadeUpMap {
+    isRemoved = false
+    styles: StyleSpecification[] = []
+    fits = 0
+    fitOptions: unknown
+    listeners: Record<string, Listener[]> = {}
+    constructor() {
+      maps.push(this)
+    }
+    on(type: string, listener: Listener) {
+      ;(this.listeners[type] ??= []).push(listener)
+    }
+    once(type: string, listener: Listener) {
+      this.on(type, listener)
+    }
+    off(type: string, listener: Listener) {
+      this.listeners[type] = this.listeners[type].filter((each) => each !== listener)
+    }
+    fire(type: string, event: unknown) {
+      this.listeners[type]?.forEach((listener) => listener(event))
+    }
+    setStyle(style: StyleSpecification) {
+      this.styles.push(style)
+    }
+    getSource(id: string) {
+      return this.styles.at(-1)?.sources[id]
+    }
+    fitBounds(_bounds: unknown, options: unknown) {
+      this.fits += 1
+      this.fitOptions = options
+    }
+    remove() {
+      this.isRemoved = true
+    }
+  }
+  return { maps, MadeUpMap, MadeUpError }
+})
+vi.mock('maplibre-gl', () => ({
+  AJAXError: MadeUpError,
+  GPUInitializationError: class extends Error {},
+  LngLatBounds: class {
+    extend() {}
+  },
+  Map: MadeUpMap,
+  setWorkerUrl: () => {},
+}))
+
+const { routes } = madeUpRoutesReply(3)
+const news = {
+  onDrawn: vi.fn(),
+  onSelectRoute: vi.fn(),
+  onBackgroundRefused: vi.fn(),
+  onBackgroundError: vi.fn(),
+  onMapError: vi.fn(),
+}
+const props: TripMapProps = {
+  routes,
+  selectedRouteId: 'route-1',
+  intervalMiles: 50,
+  spacingDegrees: 0.2,
+  background: PLAIN_STYLE,
+  ...news,
+}
+
+beforeEach(() => {
+  maps.length = 0
+  vi.clearAllMocks()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+test('has one map at a time, drawn and in view, and removes it at the end', () => {
+  const { rerender, unmount } = render(<TripMap {...props} />, { wrapper: StrictMode })
+  const inUse = () => maps.filter(({ isRemoved }) => !isRemoved)
+  expect(inUse()).toHaveLength(1)
+  const [map] = inUse()
+  expect(map.styles).toHaveLength(1)
+  expect(map.fits).toBe(1)
+
+  // The same trip, with new functions.
+  rerender(<TripMap {...props} onDrawn={() => {}} />)
+  expect(map.styles).toHaveLength(1)
+
+  rerender(<TripMap {...props} selectedRouteId="route-2" />)
+  expect(map.styles).toHaveLength(2)
+  expect(map.fits).toBe(1)
+  expect(inUse()).toEqual([map])
+
+  unmount()
+  expect(inUse()).toEqual([])
+})
+
+test("fits the routes again at each new size, until the driver moves the map", () => {
+  const { rerender } = render(<TripMap {...props} routes={routes.slice(0, 2)} />)
+  const [map] = maps
+  // MapLibre says the map moves for its own reasons too, but then names no event of the driver's.
+  map.fire('movestart', {})
+  map.fire('move', {})
+  map.fire('resize', {})
+  expect(map.fits).toBe(2)
+  expect(map.fitOptions).toEqual({ padding: 32, animate: false })
+
+  map.fire('movestart', { originalEvent: new Event('mousemove') })
+  map.fire('move', { originalEvent: new Event('mousemove') })
+  map.fire('resize', {})
+  expect(map.fits).toBe(2)
+
+  rerender(<TripMap {...props} />)
+  expect(map.fits).toBe(3)
+  map.fire('resize', {})
+  expect(map.fits).toBe(4)
+})
+
+test.each([
+  // Such as a drag that a fit interrupted. MapLibre then says 'move', but not 'movestart' again.
+  ['a move without a start', 'move', { originalEvent: new Event('mousemove') }],
+  // MapLibre names no event of the driver's in the move from the first turn of the wheel.
+  ['the wheel', 'wheel', { originalEvent: new WheelEvent('wheel', { deltaY: 100 }) }],
+])("keeps the driver's view after %s", (_what, type, event) => {
+  render(<TripMap {...props} />)
+  const [map] = maps
+
+  map.fire(type, event)
+  map.fire('resize', {})
+  map.fire('resize', {})
+
+  expect(map.fits).toBe(1)
+})
+
+test('fits the routes again after a sideways swipe, which moves nothing', () => {
+  render(<TripMap {...props} />)
+  const [map] = maps
+
+  map.fire('wheel', { originalEvent: new WheelEvent('wheel', { deltaX: 100 }) })
+  map.fire('resize', {})
+
+  expect(map.fits).toBe(2)
+})
+
+test.each([
+  ['a tile', { sourceId: 'openmaptiles', error: new Error('Unable to parse the tile') }],
+  ['an icon', { error: new MadeUpError('AJAXError: 500') }],
+])("tells the page when %s of the background's fails", (_what, event) => {
+  render(<TripMap {...props} />)
+
+  maps[0].fire('error', event)
+
+  expect(news.onBackgroundError).toHaveBeenCalledOnce()
+  expect(news.onMapError).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['our own lines', { sourceId: 'route-lines', error: new Error('Bad line') }],
+  ['our own circles', { sourceId: 'checkpoint-circles', error: new Error('Bad circle') }],
+  ['something else', { error: new Error('Unknown') }],
+])('blames neither the background nor the map for an error in %s', (_what, event) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  render(<TripMap {...props} />)
+
+  maps[0].fire('error', event)
+
+  expect(news.onBackgroundError).not.toHaveBeenCalled()
+  expect(news.onMapError).not.toHaveBeenCalled()
+  expect(log).toHaveBeenCalledWith(event.error)
+})
+
+test('goes back to the plain background when another one takes the trip off the map', () => {
+  const { rerender } = render(<TripMap {...props} />)
+  const [map] = maps
+  const odd = { ...PLAIN_STYLE, name: 'Odd' }
+  vi.spyOn(map, 'getSource').mockImplementation((id) => {
+    const style = map.styles.at(-1)
+    return style?.name === 'Odd' ? undefined : style?.sources[id]
+  })
+
+  rerender(<TripMap {...props} background={odd} />)
+
+  expect(map.styles.at(-1)).toEqual(map.styles[0])
+  expect(news.onBackgroundRefused).toHaveBeenCalledOnce()
+})
+
+// On a slow phone, MapLibre may not have put the first style on the map yet.
+test("doesn't blame the background when the trip wasn't on the map yet", () => {
+  const { rerender } = render(<TripMap {...props} />)
+  vi.spyOn(maps[0], 'getSource').mockReturnValue(undefined)
+
+  rerender(<TripMap {...props} selectedRouteId="route-2" />)
+
+  expect(maps[0].styles).toHaveLength(2)
+  expect(news.onBackgroundRefused).not.toHaveBeenCalled()
+})
+
+describe('when the browser takes the graphics away', () => {
+  const setHidden = (isHidden: boolean) => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(isHidden)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  test('waits 5 seconds for them, then says the map broke', () => {
+    render(<TripMap {...props} />)
+    maps[0].fire('webglcontextlost', {})
+    vi.advanceTimersByTime(4_999)
+    expect(news.onMapError).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(news.onMapError).toHaveBeenCalledOnce()
+  })
+
+  test('says nothing when they come back in time', () => {
+    render(<TripMap {...props} />)
+    maps[0].fire('webglcontextlost', {})
+    vi.advanceTimersByTime(4_000)
+    maps[0].fire('webglcontextrestored', {})
+    setHidden(false)
+    vi.advanceTimersByTime(60_000)
+    expect(news.onMapError).not.toHaveBeenCalled()
+  })
+
+  test('waits only while the page is on screen, and afresh on each return', () => {
+    render(<TripMap {...props} />)
+    maps[0].fire('webglcontextlost', {})
+    vi.advanceTimersByTime(4_000)
+    setHidden(true)
+    vi.advanceTimersByTime(3_600_000)
+    setHidden(false)
+    vi.advanceTimersByTime(4_999)
+    expect(news.onMapError).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(news.onMapError).toHaveBeenCalledOnce()
+  })
+
+  test('waits for nothing once the map is removed', () => {
+    const { unmount } = render(<TripMap {...props} />)
+    maps[0].fire('webglcontextlost', {})
+    unmount()
+    setHidden(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})

@@ -35,7 +35,8 @@ backend/
   config/                 settings.py, urls.py, wsgi.py
   trips/                  the only Django app
     apps.py, urls.py, views.py, serializers.py, throttles.py
-    clients/              tomtom.py, open_meteo.py (the only files that call outside services)
+    clients/              tomtom.py, open_meteo.py (the only files that call outside services),
+                          time_limit.py
     services/             routes.py, checkpoints.py, time_zones.py, risk.py,
                           recommendation.py, heatmap.py
     tests/                test_risk.py, test_checkpoints.py and so on
@@ -81,13 +82,14 @@ replace just those. The files in `services/` don't use Django, so their tests ar
 |---|---|
 | `clients/tomtom.py` | Place search, routes, backup routes and the credit text. The only file that reads the TomTom key |
 | `clients/open_meteo.py` | Fetches, saves and reuses forecasts, and counts them. The only file that reads the Worker's secret |
+| `clients/time_limit.py` | Stops waiting for a request once its time is up. Calls no outside service itself |
 | `services/routes.py` | Distances, simpler lines, and how different two routes are |
-| `services/checkpoints.py` | Checkpoints, arrival times, rests and truck position |
+| `services/checkpoints.py` | Checkpoints, the piece of line each one covers, arrival times, rests and truck position |
 | `services/time_zones.py` | The one time zone function, and turning typed times into UTC (Q29) |
 | `services/risk.py` | Level from gusts, rain, snow and load. The route line and heatmap both use it |
 | `services/recommendation.py` | Route totals, averages, the recommendation and its wording |
 | `services/heatmap.py` | The grid points, and a level for each point, hour and button |
-| `views.py`, `serializers.py`, `throttles.py` | Check what the page sends, call the files above, and apply the visitor limits |
+| `views.py`, `serializers.py`, `throttles.py` | Check what the page sends, call the files above, build the replies, and apply the visitor limits |
 
 ## 3. Requests
 

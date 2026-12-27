@@ -10,7 +10,7 @@ Tick an item only after its proof has been run and the result shown.
   - Proof: form test, plus a real trip planned in the running app.
   - Proof: unit tests on made-up TomTom replies that whole states, counties and countries are left out, that every lower 48 state code and DC is allowed, and that Alaska, Hawaii, Puerto Rico and a missing state code are not.
   - Proof: unit tests that a reply whose first results are not allowed or repeated still gives 5 matches when enough good ones follow, that two results with the same text show once when close together and both with their county when far apart, and that the search goes to TomTom with business names off, US only and 20 results. A page test that a failed search is sent once and only sent again when the driver retries or types.
-- [ ] **IN-2** The user enters a departure date and time. (Q7, Q17, Q29)
+- [x] **IN-2** The user enters a departure date and time. (Q7, Q17, Q29)
   - Proof: form test, plus an API test that the value sets the first ETA, and tests just inside and outside both limits: 1 hour ago and 10 days ahead.
   - Proof: unit tests that the time as typed becomes the right UTC time for the origin's zone, that 2:30 AM on 14 March 2027 in Dallas asks for another time but is fine in Phoenix, and that 1:30 AM on 7 November 2027 uses the first one.
 - [ ] **IN-3** The user enters a load weight. (Q18)
@@ -24,9 +24,9 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Weather
 
-- [ ] **WX-1** Place checkpoints every 10, 25 or 50 miles along each route. (Q4, Q11)
+- [x] **WX-1** Place checkpoints every 10, 25 or 50 miles along each route. (Q4, Q11)
   - Proof: unit test of checkpoint distances at all three intervals.
-- [ ] **WX-2** Work out the truck's estimated arrival time at each checkpoint. (Q16, Q29)
+- [x] **WX-2** Work out the truck's estimated arrival time at each checkpoint. (Q16, Q29)
   - Proof: unit test of ETAs on a route with known leg times, with a slow part and a fast part, with a checkpoint inside a long gap between two TomTom times, and with trips just under, exactly at and just over 11 hours of driving. Also the place and start time of each rest.
   - Proof: unit tests that the time zone function gives the right zone for places in each US zone, that swapped coordinates raise an error for both Denver (empty answer) and Miami (an Antarctica zone), and that 10 hours after 8 PM on 13 March 2027 in Dallas is 7 AM, not 6 AM.
 - [ ] **WX-3** Use the forecast for each checkpoint's arrival time. (Q6, Q7, Q15, Q26)

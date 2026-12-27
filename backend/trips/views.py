@@ -1,46 +1,115 @@
 import logging
 import math
 from dataclasses import asdict
+from time import perf_counter
 
+from django.core.exceptions import RequestDataTooBig
+from django.utils import timezone
 from rest_framework.decorators import api_view
-from rest_framework.exceptions import APIException, Throttled, ValidationError
+from rest_framework.exceptions import APIException, ParseError, Throttled, ValidationError
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 from rest_framework.views import APIView, exception_handler
 
-from trips.clients.tomtom import TomTomError, search_places
-from trips.serializers import PlaceSearchSerializer
+from trips.clients.time_limit import start
+from trips.clients.tomtom import (
+    USUAL_CREDIT,
+    NoRouteError,
+    TomTomError,
+    fetch_backup_routes,
+    fetch_credit,
+    fetch_routes,
+    search_places,
+)
+from trips.serializers import (
+    PLAN_AGAIN,
+    UNREADABLE,
+    BackupsSerializer,
+    PlaceSearchSerializer,
+    TripSerializer,
+    grid_reply,
+    route_replies,
+    slider_reply,
+    time_reply,
+)
+from trips.services.recommendation import extra_time_texts, route_count_note
+from trips.services.routes import MOST_ROUTES, backup_circles, choose_backups, stays_in_us
 from trips.throttles import VisitorLimit
 
 logger = logging.getLogger(__name__)
 
 
-class PlacesFailed(APIException):
+class TripException(APIException):
+    """Our own errors. Each has the code and message that the page gets."""
+
+
+class PlacesFailed(TripException):
     status_code = 502
     default_code = "places_failed"
     default_detail = "Can't search places right now"
+
+
+class RoutesFailed(TripException):
+    status_code = 502
+    default_code = "routes_failed"
+    default_detail = "Couldn't get routes"
+
+
+class NoRoute(TripException):
+    status_code = 422
+    default_code = "no_route"
+    default_detail = "No truck route between these places"
+
+
+class LeavesUs(TripException):
+    status_code = 422
+    default_code = "leaves_us"
+    default_detail = "No truck route that stays in the US"
+
+
+# JSON that is broken, over Django's 2.5 MB limit, or nested thousands deep.
+UNREADABLE_ERRORS = (ParseError, RequestDataTooBig, RecursionError)
 
 
 def _error_reply(status: int, code: str, message: str, **extra) -> Response:
     return Response({"code": code, "message": message, **extra}, status=status)
 
 
+def _form_error(detail: dict | list) -> Response:
+    """The first message, however deep it is, and the field of the form it is under."""
+    named = {}
+    if isinstance(detail, dict):
+        field = next(iter(detail))
+        if field != api_settings.NON_FIELD_ERRORS_KEY:
+            named = {"field": field}
+    while not isinstance(detail, str):
+        detail = next(iter(detail.values() if isinstance(detail, dict) else detail))
+    return _error_reply(400, "invalid", detail, **named)
+
+
 def handle_error(error, context):
     """Build every error reply. Always returns one, so Django never shows its own error page."""
     if isinstance(error, ValidationError):
-        field, messages = next(iter(error.detail.items()))
-        return _error_reply(400, "invalid", messages[0], field=field)
+        return _form_error(error.detail)
+    if isinstance(error, UNREADABLE_ERRORS):
+        return _error_reply(400, "invalid", UNREADABLE)
     if isinstance(error, Throttled):
         hours = max(1, math.ceil(error.wait / 3600))  # rounded up, so never too early
         when = f"about {hours} hour{'' if hours == 1 else 's'}"
         message = f"You've reached today's limit. Try again in {when}."
         return _error_reply(429, "limit_reached", message)
-    if isinstance(error, PlacesFailed):
+    if isinstance(error, TripException):
         return _error_reply(error.status_code, error.default_code, error.default_detail)
     if isinstance(error, APIException):  # such as a wrong method, which our page never sends
         return exception_handler(error, context)
     # The type only: an error's text or traceback can hold the TomTom key or a place text.
     logger.error("Unexpected error: %s", type(error).__name__)
     return _error_reply(500, "server_error", "Something went wrong on our side")
+
+
+def _log_seconds(name: str, total: float, waited: float):
+    """How long a request took. Never anything about the trip."""
+    logger.info("%s: %.1f s waiting for TomTom, %.1f s calculating", name, waited, total - waited)
 
 
 @api_view(["GET"])
@@ -61,3 +130,87 @@ class PlacesView(APIView):
         except TomTomError:
             raise PlacesFailed from None
         return Response({"places": [asdict(place) for place in places]})
+
+
+class RoutesView(APIView):
+    throttle_classes = [VisitorLimit]
+    throttle_scope = "routes"
+
+    def post(self, request):
+        started = perf_counter()
+        now = timezone.now().replace(microsecond=0)  # so the page gets the exact time we used
+        form = TripSerializer(data=request.data, context={"now": now})
+        form.is_valid(raise_exception=True)
+        trip = form.validated_data
+        depart_at = trip["depart_at"]
+
+        asked = perf_counter()
+        credit = start(fetch_credit)
+        try:
+            routes = fetch_routes(trip["origin"], trip["destination"], depart_at)
+        except NoRouteError:
+            raise NoRoute from None
+        except TomTomError:
+            raise RoutesFailed from None
+        waited_seconds = perf_counter() - asked
+
+        routes = [route for route in routes if stays_in_us(route)]
+        if not routes:
+            raise LeavesUs
+        asked = perf_counter()
+        # fetch_credit never fails, but its thread may not have started.
+        credit_text = USUAL_CREDIT if credit.exception() else credit.result()
+        waited_seconds += perf_counter() - asked
+
+        reply = {
+            "depart_at": time_reply(depart_at),
+            "search_hour": time_reply(now.replace(minute=0, second=0)),
+            "origin_time_zone": trip["origin_time_zone"].key,
+            "needs_backups": len(routes) < MOST_ROUTES,
+            "route_count_note": None,  # only the backups reply knows the final count
+            "credit": credit_text,
+            "slider_steps": slider_reply(depart_at, trip["origin_time_zone"]),
+            "routes": route_replies(routes, trip["interval_miles"], depart_at),
+            "extra_time_texts": extra_time_texts([route.driving_seconds for route in routes]),
+            "heatmap_grid": grid_reply(routes),
+        }
+        _log_seconds("Routes", perf_counter() - started, waited_seconds)
+        return Response(reply)
+
+
+class BackupsView(APIView):
+    throttle_classes = [VisitorLimit]
+    throttle_scope = "routes"  # one count for both
+
+    def post(self, request):
+        started = perf_counter()
+        search = BackupsSerializer(data=request.data, context={"now": timezone.now()})
+        if not search.is_valid():
+            raise ValidationError(PLAN_AGAIN)  # not a form, so there is no box to fix
+        sent = search.validated_data
+        origin, destination, kept = sent["origin"], sent["destination"], sent["kept_routes"]
+
+        asked = perf_counter()
+        try:
+            circles = backup_circles(origin, destination)
+            candidates, some_failed = fetch_backup_routes(
+                origin, destination, circles, sent["depart_at"]
+            )
+        except NoRouteError:
+            candidates, some_failed = [], False  # nothing went wrong: there is just no other road
+        except TomTomError:
+            raise RoutesFailed from None
+        waited_seconds = perf_counter() - asked
+
+        new_routes = choose_backups(candidates, kept)
+        routes = kept + new_routes
+        reply = {
+            "routes": route_replies(
+                new_routes, sent["interval_miles"], sent["depart_at"], first_number=len(kept) + 1
+            ),
+            "extra_time_texts": extra_time_texts([route.driving_seconds for route in routes]),
+            "route_count_note": route_count_note(len(routes), some_failed),
+            "heatmap_grid": grid_reply(routes),
+        }
+        _log_seconds("Backups", perf_counter() - started, waited_seconds)
+        return Response(reply)

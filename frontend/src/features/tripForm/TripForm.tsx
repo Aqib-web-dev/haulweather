@@ -6,7 +6,8 @@ import { useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { Place } from '../../api/tripApi'
 import { useAppDispatch } from '../../app/hooks'
-import { startSearch, type Trip } from '../trip/tripSlice'
+import type { Trip } from '../trip/tripSlice'
+import { planTrip } from '../trip/useTripSearch'
 import PlaceField from './PlaceField'
 
 const INTERVALS_MILES = [10, 25, 50]
@@ -21,6 +22,7 @@ type Errors = Partial<Record<keyof Trip, string>>
 type Props = {
   // Pass the same object until there is a new reply, or a cleared error comes back.
   serverError?: FormError
+  isPlanning?: boolean
 }
 
 // Null if the text is not a whole number of pounds that a truck can carry.
@@ -48,7 +50,7 @@ function helperText(error: string | undefined, hint?: string) {
   )
 }
 
-export default function TripForm({ serverError }: Props) {
+export default function TripForm({ serverError, isPlanning }: Props) {
   const dispatch = useAppDispatch()
   const [origin, setOrigin] = useState<Place | null>(null)
   const [destination, setDestination] = useState<Place | null>(null)
@@ -88,7 +90,7 @@ export default function TripForm({ serverError }: Props) {
       return
     }
     dispatch(
-      startSearch({
+      planTrip({
         origin,
         destination,
         departure_local: departure,
@@ -166,8 +168,9 @@ export default function TripForm({ serverError }: Props) {
           </option>
         ))}
       </TextField>
-      <Button type="submit" variant="contained" size="large">
-        Plan
+      {/* Off while planning, which also stops Enter in a box from starting another search. */}
+      <Button type="submit" variant="contained" size="large" disabled={isPlanning}>
+        {isPlanning ? 'Planning…' : 'Plan'}
       </Button>
     </Stack>
   )

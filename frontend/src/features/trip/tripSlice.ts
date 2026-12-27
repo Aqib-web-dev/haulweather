@@ -10,7 +10,14 @@ export type Trip = {
   interval_miles: number
 }
 
-const initialState: { searchNumber: number; trip: Trip | null } = { searchNumber: 0, trip: null }
+type TripState = {
+  searchNumber: number
+  trip: Trip | null
+  // Null until the driver chooses one.
+  selectedRouteId: string | null
+}
+
+const initialState: TripState = { searchNumber: 0, trip: null, selectedRouteId: null }
 
 export const tripSlice = createSlice({
   name: 'trip',
@@ -19,8 +26,17 @@ export const tripSlice = createSlice({
     startSearch(state, action: PayloadAction<Trip>) {
       state.searchNumber += 1
       state.trip = action.payload
+      state.selectedRouteId = null
+    },
+    // The number stays, so the next search never gets a cancelled one's.
+    clearTrip(state) {
+      state.trip = null
+      state.selectedRouteId = null
+    },
+    selectRoute(state, action: PayloadAction<string>) {
+      state.selectedRouteId = action.payload
     },
   },
 })
 
-export const { startSearch } = tripSlice.actions
+export const { startSearch, clearTrip, selectRoute } = tripSlice.actions

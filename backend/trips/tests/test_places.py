@@ -16,6 +16,7 @@ from trips.services.routes import distance_miles
 from trips.tests.made_up_tomtom import ONE_MILE, MadeUpResponse, place_result, search_response
 
 KEY = "made-up-key-123"
+PRIVATE_SEARCH = "secretplace"
 
 LOWER_48_AND_DC = """
     AL AZ AR CA CO CT DE DC FL GA ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT
@@ -234,16 +235,20 @@ class SearchPlacesTests(SimpleTestCase):
     def assert_fails_once_without_leaking(self, **fake):
         self.urlopen.reset_mock()
         self.urlopen.configure_mock(**{"side_effect": None, **fake})
+        shown = ""
         with self.assertLogs("trips", logging.DEBUG) as logs:
-            with self.assertRaises(TomTomError) as caught:
-                search_places("secretplace")
+            try:  # `assertRaises` would take the traceback away
+                search_places(PRIVATE_SEARCH)
+            except TomTomError as error:
+                shown = "".join(traceback.format_exception(error))
         self.assertEqual(self.urlopen.call_count, 1)
-        shown = "".join(traceback.format_exception(caught.exception))
+        self.assertIn("/clients/tomtom.py", shown)  # so it failed, and this is all of it
+        # A second one would be the error behind this one, which can hold anything.
+        self.assertEqual(shown.count("Traceback"), 1, shown)
         logged = "\n".join(logs.output)
-        for text in [shown, logged, str(caught.exception), repr(caught.exception)]:
-            self.assertNotIn(KEY, text)
-            self.assertNotIn("secretplace", text)
-        self.assertTrue(caught.exception.__suppress_context__)
+        for text in [shown, logged]:
+            for private in [KEY, "key=", PRIVATE_SEARCH, "api.tomtom.com"]:
+                self.assertNotIn(private, text)
         self.assertEqual(len(logs.records), 1)
         self.assertIsNone(logs.records[0].exc_info)
         return logged

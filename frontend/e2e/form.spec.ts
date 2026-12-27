@@ -1,18 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { madeUpRoutesReply } from '../src/api/madeUpReplies'
+import { overflowPx, planTrip, test } from './madeUpServices'
 
-// Made-up replies: nothing here reaches a real service.
-const places = {
-  dall: { label: 'Dallas, TX', latitude: 32.77, longitude: -96.79, state_code: 'TX' },
-  chic: { label: 'Chicago, IL', latitude: 41.88, longitude: -87.63, state_code: 'IL' },
-}
-
-test.beforeEach(async ({ page }) => {
-  await page.route('**/api/places?*', (route) => {
-    const text = new URL(route.request().url()).searchParams.get('text') as keyof typeof places
-    return route.fulfill({ json: { places: places[text] ? [places[text]] : [] } })
-  })
-  await page.goto('/')
-})
+test.beforeEach(({ page }) => page.goto('/'))
 
 const boxes = (page: Page) => [
   page.getByRole('combobox', { name: 'From' }),
@@ -23,9 +13,6 @@ const boxes = (page: Page) => [
   page.getByRole('button', { name: 'Plan' }),
   page.getByText('Enter a trip to see its routes here.'),
 ]
-
-const overflowPx = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
 for (const width of [375, 1280]) {
   test.describe(`at ${width} px`, () => {
@@ -76,6 +63,58 @@ test('writes buttons as typed, tall enough for a thumb', async ({ page }) => {
     await expect(button).toHaveCSS('text-transform', 'none')
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   }
+})
+
+test('runs one search at a time, and Cancel stops it and keeps the text', async ({ page }) => {
+  let requests = 0
+  await page.route('**/api/routes', () => {
+    requests += 1 // never answered
+  })
+  await planTrip(page)
+  await expect(page.getByRole('button', { name: 'Planning…' })).toBeDisabled()
+  await expect(page.getByText('Finding truck routes')).toBeVisible()
+  const cancel = page.getByRole('button', { name: 'Cancel' })
+  expect((await cancel.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  expect(await overflowPx(page)).toBe(0)
+
+  await page.getByRole('textbox', { name: 'Load' }).press('Enter')
+  expect(requests).toBe(1)
+
+  const aborted = page.waitForEvent('requestfailed')
+  await cancel.click()
+  expect((await aborted).url()).toContain('/api/routes')
+  await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled()
+  await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('Dallas, TX')
+  await expect(page.getByRole('textbox', { name: 'Load' })).toHaveValue('42000')
+})
+
+test('starts no other search on Enter while it looks for another route', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST') requests.push(new URL(request.url()).pathname)
+  })
+  await page.route('**/api/routes', (route) => route.fulfill({ json: madeUpRoutesReply(2) }))
+  await page.route('**/api/routes/backups', () => {}) // never answered
+  await planTrip(page)
+  await expect(page.getByText('Looking for another route')).toBeVisible()
+
+  await page.getByRole('textbox', { name: 'Load' }).press('Enter')
+
+  await expect(page.getByText('Looking for another route')).toBeVisible()
+  expect(requests).toEqual(['/api/routes', '/api/routes/backups'])
+  await expect(page.getByRole('button', { name: 'Planning…' })).toBeDisabled()
+})
+
+test('keeps the first routes when the backups fail, and says so', async ({ page }) => {
+  await page.route('**/api/routes', (route) => route.fulfill({ json: madeUpRoutesReply(2) }))
+  await page.route('**/api/routes/backups', (route) => route.fulfill({ status: 502, json: {} }))
+  await planTrip(page)
+
+  await expect(
+    page.getByText("Couldn't look for another route. Showing the 2 we found."),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled()
+  expect(await overflowPx(page)).toBe(0)
 })
 
 test('writes the map area text in the quieter colour', async ({ page }) => {

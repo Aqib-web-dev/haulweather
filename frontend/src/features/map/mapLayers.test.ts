@@ -1,0 +1,256 @@
+import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson'
+import type { LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
+import { madeUpRoutesReply } from '../../api/madeUpReplies'
+import type { LongitudeLatitude, TruckRoute } from '../../api/tripApi'
+import { madeUpBackground } from './madeUpBackground'
+import { buildMapStyle, isOurSource } from './mapLayers'
+
+const { routes } = madeUpRoutesReply(3)
+const trip = { routes, selectedRouteId: 'route-2', intervalMiles: 50, spacingDegrees: 0.2 }
+const noLayers: StyleSpecification = { version: 8, sources: {}, layers: [] }
+
+const OUR_ROUTES = [
+  'other-routes-outline',
+  'other-routes',
+  'selected-route-outline',
+  'selected-route',
+]
+
+const layerIds = (background: StyleSpecification) =>
+  buildMapStyle(background, trip).layers.map((layer) => layer.id)
+
+function readFeatures<Shape extends LineString | Polygon>(
+  style: StyleSpecification,
+  sourceId: string,
+): Feature<Shape>[] {
+  const source = style.sources[sourceId]
+  if (source?.type !== 'geojson') throw new Error(`No ${sourceId} source`)
+  return (source.data as FeatureCollection<Shape>).features
+}
+
+const linePieces = (style: StyleSpecification) => readFeatures<LineString>(style, 'route-lines')
+
+function lineLayer(id: string): LineLayerSpecification {
+  const layer = buildMapStyle(madeUpBackground, trip).layers.find((each) => each.id === id)
+  if (layer?.type !== 'line') throw new Error(`No ${id} line`)
+  return layer
+}
+
+// One route with a checkpoint at each place, for the circles.
+function routeThrough(places: LongitudeLatitude[]): TruckRoute {
+  const [checkpoint] = routes[0].checkpoints
+  const checkpoints = places.map(([longitude, latitude]) => ({
+    ...checkpoint,
+    longitude,
+    latitude,
+  }))
+  return { ...routes[0], checkpoints }
+}
+
+function circlesAt(places: LongitudeLatitude[], intervalMiles = 50, spacingDegrees = 0.2) {
+  const style = buildMapStyle(noLayers, {
+    routes: [routeThrough(places)],
+    selectedRouteId: 'route-1',
+    intervalMiles,
+    spacingDegrees,
+  })
+  return readFeatures<Polygon>(style, 'checkpoint-circles')
+}
+
+function milesBetween([west, south]: number[], [east, north]: number[]): number {
+  const radians = (degrees: number) => (degrees * Math.PI) / 180
+  const share =
+    Math.sin(radians(north - south) / 2) ** 2 +
+    Math.cos(radians(south)) * Math.cos(radians(north)) * Math.sin(radians(east - west) / 2) ** 2
+  return 2 * 3958.8 * Math.asin(Math.sqrt(share))
+}
+
+describe('drawing order', () => {
+  test('is background, circles, roads, routes, then every name', () => {
+    expect(layerIds(madeUpBackground)).toEqual([
+      'background',
+      'water',
+      'building',
+      'checkpoint-circles',
+      'highway_casing',
+      'highway_inner',
+      'boundary_state',
+      ...OUR_ROUTES,
+      'water_name',
+      'highway_name',
+      'place_city',
+    ])
+  })
+
+  test('has only our layers when the background has none', () => {
+    expect(layerIds(noLayers)).toEqual(['checkpoint-circles', ...OUR_ROUTES])
+  })
+
+  test('puts our layers on top when there are no roads or names', () => {
+    const layers = madeUpBackground.layers.slice(0, 2)
+    expect(layerIds({ ...madeUpBackground, layers })).toEqual([
+      'background',
+      'water',
+      'checkpoint-circles',
+      ...OUR_ROUTES,
+    ])
+  })
+
+  test('keeps names on top when there are no roads', () => {
+    const layers = madeUpBackground.layers.filter((layer) => !layer.id.startsWith('highway'))
+    expect(layerIds({ ...madeUpBackground, layers })).toEqual([
+      'background',
+      'water',
+      'building',
+      'boundary_state',
+      'checkpoint-circles',
+      ...OUR_ROUTES,
+      'water_name',
+      'place_city',
+    ])
+  })
+})
+
+test('keeps the rest of the background, and changes none of what it is given', () => {
+  const before = structuredClone(madeUpBackground)
+  const tripBefore = structuredClone(trip)
+  const background = { ...madeUpBackground, glyphs: 'https://tiles.example/{fontstack}/{range}' }
+
+  const style = buildMapStyle(background, trip)
+
+  expect(style).toMatchObject({ version: 8, glyphs: background.glyphs })
+  expect(style.sources.openmaptiles).toEqual(before.sources.openmaptiles)
+  expect(madeUpBackground).toEqual(before)
+  expect(trip).toEqual(tripBefore)
+})
+
+test("knows its own sources from the background's", () => {
+  const ids = Object.keys(buildMapStyle(madeUpBackground, trip).sources)
+  expect(ids.filter((id) => !isOurSource(id))).toEqual(['openmaptiles'])
+})
+
+describe('route lines', () => {
+  test('have one piece per checkpoint, joined at the ends', () => {
+    const pieces = linePieces(buildMapStyle(madeUpBackground, trip))
+
+    for (const route of routes) {
+      const own = pieces.filter((piece) => piece.properties?.route_id === route.id)
+      expect(own.map((piece) => piece.geometry.coordinates)).toEqual(
+        route.checkpoints.map((checkpoint) => checkpoint.line),
+      )
+      own.slice(1).forEach((piece, before) => {
+        expect(piece.geometry.coordinates[0]).toEqual(own[before].geometry.coordinates.at(-1))
+      })
+    }
+    expect(pieces).toHaveLength(routes.flatMap((route) => route.checkpoints).length)
+  })
+
+  test('draw the selected route last, over the others and their outlines', () => {
+    const isSelected = ['==', ['get', 'route_id'], 'route-2']
+
+    expect(OUR_ROUTES.map((id) => lineLayer(id).filter)).toEqual([
+      ['!', isSelected],
+      ['!', isSelected],
+      isSelected,
+      isSelected,
+    ])
+  })
+
+  test.each([
+    ['selected-route', 1.2, 4],
+    ['selected-route-outline', 2.5, 7],
+    ['other-routes', 0.8, 2.5],
+    ['other-routes-outline', 1.8, 4.5],
+  ])('%s is %f px wide zoomed out and %f px zoomed in', (id, zoomedOut, zoomedIn) => {
+    const width = ['interpolate', ['linear'], ['zoom'], 3, zoomedOut, 6, zoomedIn]
+    expect(lineLayer(id).paint?.['line-width']).toEqual(width)
+  })
+
+  test('are Unknown grey with a dark outline, and leave no gap at a bend', () => {
+    expect(OUR_ROUTES.map((id) => lineLayer(id).paint?.['line-color'])).toEqual([
+      '#1f2933',
+      '#74787d',
+      '#1f2933',
+      '#74787d',
+    ])
+    for (const id of OUR_ROUTES) {
+      expect(lineLayer(id).layout).toEqual({ 'line-cap': 'round', 'line-join': 'round' })
+    }
+  })
+})
+
+describe('checkpoint circles', () => {
+  // Worked out by hand. One degree of latitude is 3,958.8 miles x pi / 180 = 69.094 miles, and
+  // a square is as wide as its degrees x 69.094 x the cosine of the latitude. At 0.2 degrees:
+  // 13.819 x 0.91355 = 12.624 at 24, x 0.79864 = 11.036 at 37 and x 0.64279 = 8.883 at 50.
+  test.each([
+    [10, 0.2, [10, 10, 8.883]],
+    [25, 0.2, [12.624, 11.036, 8.883]],
+    [50, 0.2, [12.624, 11.036, 8.883]],
+    [10, 0.4, [10, 10, 10]],
+    [25, 0.4, [25, 22.072, 17.765]],
+    [50, 0.4, [25.248, 22.072, 17.765]],
+  ])(
+    'are the smaller of %i miles and a %f degree square, at 24, 37 and 50 degrees north',
+    (intervalMiles, spacingDegrees, widthsMiles) => {
+      const latitudes = [24, 37, 50]
+      const circles = circlesAt(
+        latitudes.map((latitude) => [-100, latitude]),
+        intervalMiles,
+        spacingDegrees,
+      )
+
+      circles.forEach(({ geometry }, index) => {
+        const [ring] = geometry.coordinates
+        const centre = [-100, latitudes[index]]
+        for (const corner of ring) {
+          expect(milesBetween(centre, corner)).toBeCloseTo(widthsMiles[index] / 2, 1)
+        }
+        const longitudes = ring.map(([longitude]) => longitude)
+        const [west, east] = [Math.min(...longitudes), Math.max(...longitudes)]
+        expect(
+          milesBetween([west, latitudes[index]], [east, latitudes[index]]),
+        ).toBeCloseTo(widthsMiles[index], 2)
+        expect(east - west).toBeLessThanOrEqual(spacingDegrees + 1e-9)
+      })
+    },
+  )
+
+  test('are closed shapes that look round', () => {
+    const [ring] = circlesAt([[-100, 40]])[0].geometry.coordinates
+
+    expect(ring.at(-1)).toEqual(ring[0])
+    expect(new Set(ring.map(String)).size).toBeGreaterThanOrEqual(32)
+  })
+
+  test('stay separate when two checkpoints are at the same place', () => {
+    const circles = circlesAt([
+      [-100, 40],
+      [-100, 40],
+    ])
+
+    expect(circles).toHaveLength(2)
+    expect(circles[0].geometry).toEqual(circles[1].geometry)
+    expect(circles[0].id).not.toBe(circles[1].id)
+  })
+})
+
+test('gives a checkpoint the same number and route on its line and its circle', () => {
+  const style = buildMapStyle(madeUpBackground, trip)
+  const pieces = linePieces(style)
+  const circles = readFeatures<Polygon>(style, 'checkpoint-circles')
+
+  expect(pieces.map(({ id }) => id)).toEqual(pieces.map((_piece, index) => index))
+  expect(circles.map(({ id, properties }) => [id, properties])).toEqual(
+    pieces.map(({ id, properties }) => [id, properties]),
+  )
+})
+
+test('numbers the first routes the same when a backup is added', () => {
+  const idsFor = (count: number) =>
+    linePieces(buildMapStyle(noLayers, { ...trip, routes: routes.slice(0, count) })).map(
+      ({ id, properties }) => `${id} ${properties?.route_id}`,
+    )
+
+  expect(idsFor(3).slice(0, idsFor(2).length)).toEqual(idsFor(2))
+})

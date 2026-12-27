@@ -5,6 +5,9 @@ from zoneinfo import ZoneInfo
 
 from tzfpy import get_tz
 
+FURTHEST_AHEAD = timedelta(days=10)
+TOO_FAR_AHEAD = "Pick a time in the next 10 days"
+
 
 class SkippedTimeError(ValueError):
     """The typed time doesn't exist, because the clocks go forward over it."""
@@ -34,8 +37,8 @@ def to_utc(typed: datetime, zone: ZoneInfo) -> datetime:
 def choose_departure(typed_utc: datetime, now: datetime) -> datetime:
     if typed_utc < now - timedelta(hours=1):
         raise DepartureError("That time has passed. Pick a time from now on")
-    if typed_utc > now + timedelta(days=10):
-        raise DepartureError("Pick a time in the next 10 days")
+    if typed_utc > now + FURTHEST_AHEAD:
+        raise DepartureError(TOO_FAR_AHEAD)
     return max(typed_utc, now)
 
 

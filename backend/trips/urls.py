@@ -5,4 +5,6 @@ from trips import views
 urlpatterns = [
     path("health", views.health),
     path("places", views.PlacesView.as_view()),
+    path("routes", views.RoutesView.as_view()),
+    path("routes/backups", views.BackupsView.as_view()),
 ]

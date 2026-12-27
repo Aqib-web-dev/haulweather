@@ -3,21 +3,43 @@ import CssBaseline from '@mui/material/CssBaseline'
 import Stack from '@mui/material/Stack'
 import { ThemeProvider } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
+import MapArea from '../features/map/MapArea'
+import Results from '../features/results/Results'
+import SearchProgress from '../features/trip/SearchProgress'
+import { useTripSearch } from '../features/trip/useTripSearch'
 import TripForm from '../features/tripForm/TripForm'
 import { theme } from './theme'
 
 export default function App() {
+  const search = useTripSearch()
+  const isPlanning = search.step === 'routes' || search.step === 'backups'
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Box component="main" sx={{ p: 2, maxWidth: 480 }}>
+      {/* On a phone, one under the other. From 900 px, the map is beside the rest. */}
+      <Box
+        component="main"
+        sx={{
+          p: 2,
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 420px) minmax(0, 1fr)' },
+          // The form keeps its own height, however tall the map is.
+          gridTemplateRows: { md: 'auto 1fr' },
+        }}
+      >
         <Stack spacing={2}>
           <Typography variant="h5" component="h1">
             haulweather
           </Typography>
-          <TripForm />
-          <Typography color="textSecondary">Enter a trip to see its routes here.</Typography>
+          <TripForm serverError={search.error} isPlanning={isPlanning} />
+          <SearchProgress {...search} />
         </Stack>
+        <Box sx={{ gridColumn: { md: 2 }, gridRow: { md: '1 / span 2' } }}>
+          <MapArea />
+        </Box>
+        <Results />
       </Box>
     </ThemeProvider>
   )

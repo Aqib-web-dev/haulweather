@@ -1,16 +1,247 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { Provider } from 'react-redux'
+import { madeUpBackupsReply, madeUpRoutesReply, madeUpTrip } from '../api/madeUpReplies'
 import App from './App'
 import { makeStore } from './store'
 
-test('shows the app name, the form and what the map area is for', () => {
+// MapLibre can't draw in jsdom, and no test here is about the map.
+vi.mock('../features/map/TripMap', () => ({ default: () => null }))
+vi.mock('../features/map/mapBackground', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/map/mapBackground')>()),
+  getMapBackground: () => new Promise(() => {}),
+}))
+
+const { origin, destination } = madeUpTrip
+const enterTrip = 'Enter a trip to see its routes here.'
+
+type Sent = { path: string; answer: (body: unknown, status?: number) => Promise<void> }
+let sent: Sent[]
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  sent = []
+  vi.stubGlobal('fetch', async (request: Request) => {
+    const { pathname, searchParams } = new URL(request.url)
+    if (pathname === '/api/places') {
+      return Response.json({ places: [searchParams.get('text') === 'dall' ? origin : destination] })
+    }
+    return new Promise<Response>((resolve) => {
+      const answer = (body: unknown, status = 200) => {
+        resolve(Response.json(body, { status }))
+        return wait(100)
+      }
+      sent.push({ path: pathname, answer })
+    })
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+async function wait(milliseconds: number) {
+  await act(() => vi.advanceTimersByTimeAsync(milliseconds))
+}
+
+const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name)
+const typed = () => ['From', 'To', 'Departure', 'Load'].map((name) => box(name).value)
+const filledIn = ['Dallas, TX', 'Chicago, IL', '2026-12-28T14:20', '42000']
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+async function pick(name: string, text: string, label: string) {
+  act(() => box(name).focus())
+  fireEvent.change(box(name), { target: { value: text } })
+  await wait(300)
+  await wait(20)
+  fireEvent.click(screen.getByRole('option', { name: label }))
+}
+
+function renderApp() {
   render(
-    <Provider store={makeStore()}>
-      <App />
-    </Provider>,
+    <StrictMode>
+      <Provider store={makeStore()}>
+        <App />
+      </Provider>
+    </StrictMode>,
   )
+}
+
+async function planTrip() {
+  renderApp()
+  await pick('From', 'dall', 'Dallas, TX')
+  await pick('To', 'chic', 'Chicago, IL')
+  fireEvent.change(box('Departure'), { target: { value: '2026-12-28T14:20' } })
+  fireEvent.change(box('Load'), { target: { value: '42000' } })
+  click('Plan')
+  await wait(100)
+}
+
+test('shows the app name, the form and what the map area is for', () => {
+  renderApp()
 
   screen.getByRole('heading', { level: 1, name: 'haulweather' })
   screen.getByRole('button', { name: 'Plan' })
-  screen.getByText('Enter a trip to see its routes here.')
+  screen.getByText(enterTrip)
+})
+
+test('sends one request when Plan is pressed twice', async () => {
+  await planTrip()
+
+  click('Planning…')
+  await wait(100)
+
+  expect(sent.map(({ path }) => path)).toEqual(['/api/routes'])
+  screen.getByText('Finding truck routes')
+  expect(screen.queryByText(enterTrip)).toBeNull()
+})
+
+// Enter in a box is tested in e2e/form.spec.ts, as jsdom doesn't submit a form on Enter.
+test('keeps Plan off while it looks for another route', async () => {
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(2))
+  screen.getByText('Looking for another route')
+
+  fireEvent.click(screen.getByRole('button', { name: /^Plan/ }))
+  await wait(100)
+
+  expect(sent.map(({ path }) => path)).toEqual(['/api/routes', '/api/routes/backups'])
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Planning…' }).disabled).toBe(true)
+})
+
+test('Cancel keeps what the driver typed and turns Plan back on', async () => {
+  await planTrip()
+
+  click('Cancel')
+  await wait(100)
+
+  expect(typed()).toEqual(filledIn)
+  expect(screen.queryByText('Finding truck routes')).toBeNull()
+  screen.getByText(enterTrip)
+
+  click('Plan')
+  await wait(100)
+  expect(sent).toHaveLength(2)
+})
+
+test("puts a box's error by the box, and any other beside the progress", async () => {
+  await planTrip()
+  await sent[0].answer({ field: 'destination', message: 'The two places must be different' }, 400)
+
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+    'The two places must be different',
+  ])
+  expect(box('To').getAttribute('aria-invalid')).toBe('true')
+  expect(typed()).toEqual(filledIn)
+  expect(screen.queryByText(enterTrip)).toBeNull()
+
+  click('Plan')
+  await wait(100)
+  expect(screen.queryByRole('alert')).toBeNull()
+  await sent[1].answer({ message: "Couldn't get routes" }, 502)
+
+  expect(screen.getAllByText("Couldn't get routes")).toHaveLength(1)
+  expect(box('To').getAttribute('aria-invalid')).toBe('false')
+  expect(screen.queryByText(enterTrip)).toBeNull()
+  click('Retry')
+  await wait(100)
+  expect(sent).toHaveLength(3)
+  screen.getByRole('button', { name: 'Planning…' })
+})
+
+test.each([
+  ['the request fails', { message: "Couldn't get routes" }, 502],
+  [
+    'one of the two tries fails',
+    {
+      ...madeUpBackupsReply(2, 2),
+      route_count_note: "Couldn't look for another route. Showing the 2 we found.",
+    },
+    200,
+  ],
+])('says once that no other route could be looked for when %s', async (_name, body, status) => {
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(2))
+  screen.getByText('Looking for another route')
+
+  await sent[1].answer(body, status)
+
+  expect(screen.getAllByText(/Couldn't/).map((message) => message.textContent)).toEqual([
+    "Couldn't look for another route. Showing the 2 we found.",
+  ])
+  screen.getByRole('button', { name: 'Plan' })
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+})
+
+const summaries = () => screen.queryAllByRole<HTMLInputElement>('radio')
+const selected = () => summaries().flatMap((radio, index) => (radio.checked ? [index + 1] : []))
+const headings = () =>
+  screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+const arrivals = () =>
+  [...screen.getByRole('list').children].map((row) => row.lastElementChild!.textContent)
+const arrivalsInReply = (index: number) =>
+  madeUpRoutesReply(3).routes[index].checkpoints.map((checkpoint) => checkpoint.arrival_text)
+
+test('lists no routes before there are any', async () => {
+  await planTrip()
+
+  expect(summaries()).toEqual([])
+  expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+  expect(screen.queryByRole('list')).toBeNull()
+})
+
+test('selects the first route, and lists the checkpoints of the one that is chosen', async () => {
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(3))
+  expect(screen.getByRole('radiogroup', { name: 'Routes' }).contains(summaries()[2])).toBe(true)
+  expect(selected()).toEqual([1])
+  expect(headings()).toEqual(['Routes', 'Checkpoints on Route 1'])
+  expect(arrivals()).toEqual(arrivalsInReply(0))
+
+  fireEvent.click(screen.getByText('26 h total'))
+
+  expect(selected()).toEqual([2])
+  expect(headings()).toEqual(['Routes', 'Checkpoints on Route 2'])
+  expect(arrivals()).toEqual(arrivalsInReply(1))
+})
+
+test('shows the first routes while it looks for another, and keeps the choice', async () => {
+  await planTrip()
+  await sent[0].answer({ ...madeUpRoutesReply(2), extra_time_texts: { 'route-1': 'Early text' } })
+  screen.getByText('Looking for another route')
+  expect(summaries()).toHaveLength(2)
+  screen.getByText('Early text')
+  fireEvent.click(summaries()[1])
+
+  await sent[1].answer(madeUpBackupsReply(2, 3))
+
+  expect(summaries()).toHaveLength(3)
+  expect(selected()).toEqual([2])
+  expect(screen.queryByText('Early text')).toBeNull()
+  screen.getByText('Fastest route')
+  screen.getByText('1.5 hours longer than the fastest')
+})
+
+test('says once why there are fewer than 3 routes', async () => {
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(1))
+  await sent[1].answer(madeUpBackupsReply(1, 1))
+
+  expect(screen.getAllByText(/^Only 1 distinct route found\./)).toHaveLength(1)
+  expect(summaries()).toHaveLength(1)
+})
+
+test('clears the lists on a new search, and selects its first route', async () => {
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(3))
+  fireEvent.click(summaries()[1])
+
+  click('Plan')
+  await wait(100)
+  expect(summaries()).toEqual([])
+  expect(screen.queryByRole('list')).toBeNull()
+
+  await sent[1].answer(madeUpRoutesReply(3))
+  expect(selected()).toEqual([1])
 })

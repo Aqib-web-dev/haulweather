@@ -105,7 +105,7 @@ test('says how to fix each empty box, and starts no search', () => {
   for (const box of [from(), to(), departure(), load()]) {
     expect(box.getAttribute('aria-invalid')).toBe('true')
   }
-  expect(store.getState().trip).toEqual({ searchNumber: 0, trip: null })
+  expect(store.getState().trip).toMatchObject({ searchNumber: 0, trip: null })
   expect(fetchFake).not.toHaveBeenCalled()
 })
 
@@ -140,15 +140,13 @@ test('starts a search with the trip as typed', async () => {
 
   plan()
 
-  expect(store.getState().trip).toStrictEqual({
-    searchNumber: 1,
-    trip: {
-      origin: dallas,
-      destination: chicago,
-      departure_local: '2026-12-28T14:20',
-      load_lb: 42000,
-      interval_miles: 25,
-    },
+  expect(store.getState().trip.searchNumber).toBe(1)
+  expect(store.getState().trip.trip).toStrictEqual({
+    origin: dallas,
+    destination: chicago,
+    departure_local: '2026-12-28T14:20',
+    load_lb: 42000,
+    interval_miles: 25,
   })
   expect(alerts()).toEqual([])
 })
@@ -314,4 +312,15 @@ test('keeps the other errors when a server error arrives', () => {
   sendBack({ field: 'departure_local', message: 'Pick a later time' })
 
   expect(alerts()).toEqual([pickMessage, pickMessage, 'Pick a later time', loadMessage])
+})
+
+test('says "Planning…" and turns the button off while a search runs', () => {
+  render(
+    <Provider store={makeStore()}>
+      <TripForm isPlanning />
+    </Provider>,
+  )
+
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Planning…' }).disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull()
 })
