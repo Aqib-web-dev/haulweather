@@ -76,6 +76,9 @@ export const test = base.extend<{ background: Background }>({
 })
 
 export async function planTrip(page: Page) {
+  // Emptied first, because the form is filled in again when a test loads the page a second time.
+  await page.getByRole('combobox', { name: 'From' }).fill('')
+  await page.getByRole('combobox', { name: 'To' }).fill('')
   await page.getByRole('combobox', { name: 'From' }).fill('dall')
   await page.getByRole('option', { name: 'Dallas, TX' }).click()
   await page.getByRole('combobox', { name: 'To' }).fill('chic')

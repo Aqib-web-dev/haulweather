@@ -2,13 +2,14 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
-import { useState, type FormEvent, type Ref } from 'react'
+import { useEffect, useState, type FormEvent, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import type { Place } from '../../api/tripApi'
 import { useAppDispatch } from '../../app/hooks'
 import type { Trip } from '../trip/tripSlice'
 import { planTrip } from '../trip/useTripSearch'
 import PlaceField from './PlaceField'
+import { readSavedForm, saveForm } from './savedForm'
 
 const INTERVALS_MILES = [10, 25, 50]
 const MAXIMUM_LOAD_LB = 50_000
@@ -54,10 +55,23 @@ export default function TripForm({ serverError, isPlanning, planButtonRef }: Pro
   const dispatch = useAppDispatch()
   const [origin, setOrigin] = useState<Place | null>(null)
   const [destination, setDestination] = useState<Place | null>(null)
-  const [departure, setDeparture] = useState('')
-  const [load, setLoad] = useState('')
-  const [intervalMiles, setIntervalMiles] = useState(25)
+  const [saved] = useState(readSavedForm)
+  const [typedOrigin, setTypedOrigin] = useState(saved.origin)
+  const [typedDestination, setTypedDestination] = useState(saved.destination)
+  const [departure, setDeparture] = useState(saved.departure)
+  const [load, setLoad] = useState(saved.load)
+  const [intervalMiles, setIntervalMiles] = useState(saved.intervalMiles)
   const [errors, setErrors] = useState<Errors>({})
+
+  useEffect(() => {
+    saveForm({
+      origin: typedOrigin,
+      destination: typedDestination,
+      departure,
+      load,
+      intervalMiles,
+    })
+  }, [typedOrigin, typedDestination, departure, load, intervalMiles])
 
   // A new server error joins the others, so that changing its box can clear it.
   const [seenServerError, setSeenServerError] = useState<FormError>()
@@ -108,6 +122,8 @@ export default function TripForm({ serverError, isPlanning, planButtonRef }: Pro
         <PlaceField
           label="From"
           value={origin}
+          typed={typedOrigin}
+          onTypedChange={setTypedOrigin}
           error={errors.origin}
           onChange={(place) => {
             setOrigin(place)
@@ -119,6 +135,8 @@ export default function TripForm({ serverError, isPlanning, planButtonRef }: Pro
         <PlaceField
           label="To"
           value={destination}
+          typed={typedDestination}
+          onTypedChange={setTypedDestination}
           error={errors.destination}
           onChange={(place) => {
             setDestination(place)

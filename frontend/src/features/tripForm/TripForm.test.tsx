@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import type { Place } from '../../api/tripApi'
 import { makeStore } from '../../app/store'
@@ -26,11 +26,13 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('fetch', fetchFake)
   fetchFake.mockClear()
+  sessionStorage.clear()
 })
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 function renderForm(serverError?: FormError) {
@@ -340,4 +342,94 @@ test('says "Planning…" and turns the button off while a search runs', () => {
 
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Planning…' }).disabled).toBe(true)
   expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull()
+})
+
+// A refresh empties the page's memory, but not the tab's storage.
+async function refresh() {
+  cleanup()
+  const { store } = renderForm()
+  await wait(300)
+  await wait(20)
+  return store
+}
+
+test('fills the form in again after a refresh, ready to plan', async () => {
+  renderForm()
+  await fillIn()
+  change(interval(), '50')
+
+  const store = await refresh()
+
+  expect(from().value).toBe('Dallas, TX')
+  expect(to().value).toBe('Chicago, IL')
+  expect(departure().value).toBe('2026-12-28T14:20')
+  expect(load().value).toBe('42000')
+  expect(interval().value).toBe('50')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(store.getState().trip.trip).toBeNull()
+  plan()
+  expect(store.getState().trip.trip).toEqual({
+    origin: dallas,
+    destination: chicago,
+    departure_local: '2026-12-28T14:20',
+    load_lb: 42000,
+    interval_miles: 50,
+  })
+})
+
+test('fills the form in again after a second refresh', async () => {
+  renderForm()
+  await fillIn()
+
+  await refresh()
+  await refresh()
+
+  expect(from().value).toBe('Dallas, TX')
+  expect(to().value).toBe('Chicago, IL')
+})
+
+// TomTom's terms do not let us keep its results.
+test('saves what the driver typed, and nothing from TomTom', async () => {
+  renderForm()
+  await fillIn()
+
+  const saved = JSON.stringify({ ...sessionStorage })
+
+  expect(saved).toContain('dall')
+  expect(saved).not.toMatch(/Dallas|Chicago|32\.77|96\.79|41\.88|87\.63/)
+  expect(localStorage).toHaveLength(0)
+})
+
+test('keeps typed text that was never picked, without picking for the driver', async () => {
+  renderForm()
+  await search(from(), 'dall')
+
+  await refresh()
+
+  expect(from().value).toBe('dall')
+  plan()
+  expect(alerts()).toContain(originMessage)
+})
+
+test('starts empty when the saved form cannot be read', () => {
+  sessionStorage.setItem('haulweather-form', '{half')
+
+  renderForm()
+
+  expect(from().value).toBe('')
+  expect(interval().value).toBe('25')
+})
+
+test('still works when the browser blocks saving', async () => {
+  const blocked = () => {
+    throw new DOMException('Blocked', 'SecurityError')
+  }
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+  const { store } = renderForm()
+  await fillIn()
+
+  plan()
+
+  expect(store.getState().trip.trip).toMatchObject({ origin: dallas, destination: chicago })
 })

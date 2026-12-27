@@ -94,7 +94,7 @@ Anything else still needs a yes: the browser testing commit, any later push, and
 - [ ] Back end tests use `SimpleTestCase` or `APISimpleTestCase`, never `TestCase` or `APITestCase`, because there is no database.
 - [ ] Clear every cache in `settings.CACHES` before each test. They stay in memory for the whole run, so one test can change the next.
 - [ ] No test calls a real service. TomTom replies in tests are made up, never recorded. Open-Meteo replies may be recorded.
-- [ ] Never save or log anything from TomTom, a trip, a place text or a web address that holds the key.
+- [ ] Never save or log anything from TomTom, a trip, a place text or a web address that holds the key. One exception: the form's typed text stays in the browser tab (Q36).
 - [ ] No commit on `main` and no push beyond the advance yes in "How to run this plan". Helpers may commit on the feature's local branch. No AI attribution. Never skip hooks or amend a published commit.
 - [ ] Tick a requirement only after running its whole proof. Put the result in section 6 for the report.
 

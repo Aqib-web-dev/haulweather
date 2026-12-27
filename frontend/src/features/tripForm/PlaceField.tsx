@@ -9,21 +9,33 @@ import MessageWithRetry from '../../common/MessageWithRetry'
 const MINIMUM_LETTERS = 3
 const TYPING_PAUSE_MS = 300
 
+// `choice` is where the picked match was in the list. With the text, it is enough to look the place
+// up and pick it again after a refresh.
+export type TypedPlace = { text: string; choice: number | null }
+
 type Props = {
   label: string
   value: Place | null
   onChange: (place: Place | null) => void
+  typed: TypedPlace
+  onTypedChange: (typed: TypedPlace) => void
   error?: string
 }
 
-export default function PlaceField({ label, value, onChange, error }: Props) {
-  const [text, setText] = useState(value?.label ?? '')
+export default function PlaceField({
+  label,
+  value,
+  onChange,
+  typed,
+  onTypedChange,
+  error,
+}: Props) {
   const [pausedText, setPausedText] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // A picked place is not searched for again.
-  const trimmedText = value ? '' : text.trim()
+  const trimmedText = value ? '' : typed.text.trim()
   const isSearchable = trimmedText.length >= MINIMUM_LETTERS
 
   const [searchPlaces, search] = useLazySearchPlacesQuery()
@@ -48,6 +60,12 @@ export default function PlaceField({ label, value, onChange, error }: Props) {
   const isSearching = isSearchable && (!isPaused || search.isFetching)
   const hasFailed = isPaused && search.isError
 
+  // Only after a refresh: a choice was made, but its place is gone.
+  const chosenBefore = typed.choice === null ? undefined : places[typed.choice]
+  useEffect(() => {
+    if (chosenBefore) onChange(chosenBefore)
+  }, [chosenBefore, onChange])
+
   function retry() {
     searchPlaces(trimmedText)
     // Back to the box, where the list shows the search and its results.
@@ -65,14 +83,18 @@ export default function PlaceField({ label, value, onChange, error }: Props) {
         onBlur={() => setIsOpen(false)}
         value={value}
         onChange={(_event, place) => {
-          setText(place?.label ?? '')
+          onTypedChange(
+            place
+              ? { text: typed.text, choice: places.indexOf(place) }
+              : { text: '', choice: null },
+          )
           onChange(place)
         }}
-        inputValue={text}
+        inputValue={value?.label ?? typed.text}
         onInputChange={(_event, newText, reason) => {
           // The other reasons would wipe what the driver typed. Clear is handled by onChange.
           if (reason !== 'input') return
-          setText(newText)
+          onTypedChange({ text: newText, choice: null })
           if (value) onChange(null)
         }}
         options={places}

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Provider } from 'react-redux'
 import type { Place } from '../../api/tripApi'
 import { makeStore } from '../../app/store'
-import PlaceField from './PlaceField'
+import PlaceField, { type TypedPlace } from './PlaceField'
 
 const dallas: Place = { label: 'Dallas, TX', latitude: 32.77, longitude: -96.79, state_code: 'TX' }
 const chicago: Place = { label: 'Chicago, IL', latitude: 41.88, longitude: -87.63, state_code: 'IL' }
@@ -32,12 +32,17 @@ function sentTexts() {
   return fetchFake.mock.calls.map(([request]) => new URL(request.url).searchParams.get('text'))
 }
 
-function Field({ error }: { error?: string }) {
+const nothingTyped: TypedPlace = { text: '', choice: null }
+
+function Field({ error, saved = nothingTyped }: { error?: string; saved?: TypedPlace }) {
   const [place, setPlace] = useState<Place | null>(null)
+  const [typed, setTyped] = useState(saved)
   return (
     <PlaceField
       label="From"
       value={place}
+      typed={typed}
+      onTypedChange={setTyped}
       error={error}
       onChange={(next) => {
         onChange(next)
@@ -407,4 +412,60 @@ test('shows a form error by the box', () => {
 
   expect(screen.getByRole('alert').textContent).toBe('Pick a place from the list')
   expect(screen.getByRole('combobox').getAttribute('aria-invalid')).toBe('true')
+})
+
+// After a refresh, the box has the typed text and which match was picked, but not the place.
+async function renderSaved(saved: TypedPlace) {
+  render(
+    <Provider store={makeStore()}>
+      <Field saved={saved} />
+    </Provider>,
+  )
+  await wait(300)
+  await nextFrame()
+  return screen.getByRole<HTMLInputElement>('combobox', { name: 'From' })
+}
+
+test('looks a saved text up once and picks the same match again', async () => {
+  answerWith(chicago, dallas)
+
+  const input = await renderSaved({ text: 'dall', choice: 1 })
+
+  expect(sentTexts()).toEqual(['dall'])
+  expect(onChange.mock.calls).toEqual([[dallas]])
+  expect(input.value).toBe('Dallas, TX')
+})
+
+test('leaves the saved text alone when its match is no longer in the list', async () => {
+  const input = await renderSaved({ text: 'dall', choice: 3 })
+
+  expect(onChange).not.toHaveBeenCalled()
+  expect(input.value).toBe('dall')
+})
+
+test('picks nothing when the driver changes a saved text before the reply', async () => {
+  let answer: (response: Response) => void = () => {}
+  fetchFake.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+  const input = await renderSaved({ text: 'dall', choice: 0 })
+
+  type(input, 'dalla')
+  answer(reply({ places: [dallas] }))
+  await wait(300)
+  answer(reply({ places: [dallas] }))
+  await nextFrame()
+
+  expect(onChange).not.toHaveBeenCalled()
+  expect(input.value).toBe('dalla')
+})
+
+test('picks the saved match after a failed lookup is retried', async () => {
+  failWith(502, searchFailed)
+  const input = await renderSaved({ text: 'dall', choice: 0 })
+  expect(screen.getByText(searchFailed)).toBeTruthy()
+  answerWith(dallas)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  await nextFrame()
+
+  expect(input.value).toBe('Dallas, TX')
 })

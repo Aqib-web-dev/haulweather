@@ -333,6 +333,11 @@ requirements. Ask before adding any other extras.
   - **Checkpoint:** tapping one opens a small card on the map with its level, cause and ETA, in the same words as the list. A tap within 22 px opens the nearest checkpoint, because the circles can be tiny on long trips. If it is on another route, that route is selected too.
   - **Route summary:** the selected route's total time, miles and average risk stay visible on the map.
   - Why: the assignment asks for these on the map, not only in a list. Everything shown is already on the page, so it needs no new request or package.
+- **Q36** The form is filled in again after a refresh. The owner asked for this on 27 December 2026.
+  - **What is saved:** what the driver typed in each place box, which match in the list they picked (its position only), the departure, the load and the miles between checkpoints. It is in the tab's own storage (`sessionStorage`), so it goes when the tab is closed. None of it is saved on the server.
+  - **Never saved:** a place's name, address or coordinates from TomTom, or a route (Q25, Q28). After a refresh the page looks each place up again and picks the same match, which uses 2 lookups.
+  - **If the match can't be found again:** the typed text stays and the driver picks from the list.
+  - **Routes are not kept.** The driver presses Plan again.
 
 ## Notes for the architecture (all settled)
 

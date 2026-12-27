@@ -35,6 +35,7 @@ let weatherReplies: unknown[]
 
 beforeEach(() => {
   vi.useFakeTimers()
+  sessionStorage.clear()
   sent = []
   weatherReplies = []
   vi.stubGlobal('fetch', async (request: Request) => {

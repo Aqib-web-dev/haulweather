@@ -313,6 +313,7 @@ Ruled-out routes are still listed, after the others, fewest No Travel miles firs
 - If a backup request fails, carry on with the routes we have and say so.
 - Never retry a TomTom request automatically. The driver chooses to try again.
 - A retry repeats only the part that failed. The form keeps what the driver typed.
+  It is filled in again after a refresh too (Q36).
 - Messages use plain words with no error codes, sit next to the problem, and are
   read out by screen readers.
 

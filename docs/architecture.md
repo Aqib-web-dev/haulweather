@@ -17,8 +17,9 @@ Browser (React page)
                                  |-- weather --> Cloudflare Worker --> Open-Meteo
 ```
 
-- **Browser:** the form, map, slider and messages. It keeps the current trip in memory only
-  and works out no risk, times or totals (Q24, Q25).
+- **Browser:** the form, map, slider and messages. It keeps the current trip in memory only,
+  and what the driver typed in the tab's own storage, so a refresh doesn't empty the form (Q36).
+  It works out no risk, times or totals (Q24, Q25).
 - **Django:** all the calculations. It has no database. Forecasts and visitor limits live
   in memory and are lost when it sleeps (Q26, Q31).
 - **Worker:** passes on weather requests and nothing else (Q31). Django names itself

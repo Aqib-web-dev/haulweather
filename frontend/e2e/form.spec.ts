@@ -135,3 +135,19 @@ test('fits a 320 px phone with text twice as large', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveCount(4)
   expect(await overflowPx(page)).toBe(0)
 })
+
+test('fills the form in again after a refresh', async ({ page }) => {
+  await page.route('**/api/routes', () => {}) // never answered
+  await planTrip(page)
+  const departure = await page.getByLabel('Departure').inputValue()
+  const load = await page.getByRole('textbox', { name: 'Load' }).inputValue()
+  expect(departure).not.toBe('')
+
+  await page.reload()
+
+  await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('Dallas, TX')
+  await expect(page.getByRole('combobox', { name: 'To' })).toHaveValue('Chicago, IL')
+  await expect(page.getByLabel('Departure')).toHaveValue(departure)
+  await expect(page.getByRole('textbox', { name: 'Load' })).toHaveValue(load)
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+})
