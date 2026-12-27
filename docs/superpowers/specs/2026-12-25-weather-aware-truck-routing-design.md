@@ -465,4 +465,5 @@ All of this was run against the real TomTom service, from a Mac. The early Rende
 
 ## 16. What is still open
 
-Only the second weather test on Render. It is under "Open questions" in [requirements.md](../../requirements.md).
+Nothing. The second weather test on Render passed on 26 December 2026. The results are in
+Q31 in [requirements.md](../../requirements.md).

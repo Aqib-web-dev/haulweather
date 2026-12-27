@@ -243,7 +243,7 @@ requirements. Ask before adding any other extras.
   - Tested on a throwaway page with made-up weather, 390 px wide. **Speed** (before the line changes): Los Angeles–New York, 2 routes and 984 heatmap points with the processor slowed 6 times held 60 frames a second, and the slowest slider update took 0.04 seconds. The graphics chip was not slowed. **Colours:** every pair stays apart under the three common kinds of colour blindness (smallest difference 10.9, where 8 is the target). The first pale set scored 2.5, with Low and Unknown almost the same. **Background:** blocking the style, blocking only the tiles, and a style that never answers all kept the routes and heatmap, and Retry worked.
   - Downside: OpenFreeMap runs on donations, with no promise to stay up.
 
-- **Q31** The app is hosted on Render's free plan, with Django also serving the built React page, so there is one link and no cross-site setup. A small Cloudflare Worker (free plan) passes on the weather requests. `gunicorn` and `whitenoise` are approved. Tested on Render on 26 December 2026 with a throwaway app (results below). A second weather test a few hours later is still to do. If the Worker is limited or fails there, stop and ask. Oracle's free server is next.
+- **Q31** The app is hosted on Render's free plan, with Django also serving the built React page, so there is one link and no cross-site setup. A small Cloudflare Worker (free plan) passes on the weather requests. `gunicorn` and `whitenoise` are approved. Tested on Render on 26 December 2026 with a throwaway app (results below). A second weather test, a little over 2 hours after the first, passed too. If the Worker is ever limited or fails on Render, stop and ask. Oracle's free server is next.
   - **Worker:** it only forwards `GET` requests to Open-Meteo's forecast address, and only with a secret header from our back end. It never sends that header on, and the TomTom key never goes through it. It passes the reply back unread, because the free plan allows 10 ms of processor time per request. Waiting for Open-Meteo doesn't count.
   - **Settings:** `WEATHER_URL` is the weather address, so we can switch between the Worker and Open-Meteo without changing code. **On Render it must be the Worker.** Going direct is only for your own computer. The real Worker address stays out of the repository. `WORKER_SECRET` has the same value on Render and Cloudflare. Never send it to Open-Meteo's own address.
   - **Server:** one Gunicorn process with 8 threads (Q26). Deploys are by hand, to save build minutes. WhiteNoise serves the page's files.
@@ -256,7 +256,7 @@ requirements. Ask before adding any other extras.
   - **Small replies:** compress every reply and let browsers keep the page's code files for good, because their names change when their contents do.
   - **Python and Node versions:** both pinned, so Render can't change them later (Q34).
   - **TomTom from Render:** only tested from a Mac so far. As soon as place search and routes work, deploy and check one place search and Los Angeles–New York there, with our real route calculations timed. The key goes only in Render's environment variables. If either fails, or our calculations take over 10 seconds, stop and ask.
-  - **Worker secret:** don't change it before the second weather test, because the test app uses the current one.
+  - **Worker secret:** don't change it, or delete the test app or test repository, until the final deploy.
   - **Worker code:** `worker.js`, `wrangler.toml` and its tests are in `worker/`. Never add `.dev.vars`.
   - **Slow calculations:** the stand-in took about 6 seconds on Render, under our limit of 10. Time the real route code in the early check above, and the weather and heatmap code at the full deploy.
   - Why: it is free. Open-Meteo's [terms](https://open-meteo.com/en/terms) say apps on Render may be limited early, and suggest Workers because "we apply limits per Cloudflare user". Fly.io was turned down because it costs money.
@@ -268,6 +268,8 @@ requirements. Ask before adding any other extras.
     | 60-second request | Passed, 60.4 s |
     | 300 places through the Worker | 300 of 300 in 1.5 s |
     | 300 places directly | 0 of 300, all "Daily API request limit exceeded". So the Worker is required |
+    | Second weather test, 3:58 AM PKT: 300 places through the Worker | 300 of 300 in 1.8 s |
+    | Second weather test: 300 places directly | 0 of 300, "Daily API request limit exceeded" |
     | Worker without the secret | Refused (403) |
     | Calculations, Los Angeles–New York size with 3 routes | 6.1 s and 6.2 s |
     | Memory with 10,000 saved forecasts | 177 MB of 512 MB |
@@ -308,4 +310,4 @@ requirements. Ask before adding any other extras.
 
 ## Open questions
 
-**Second weather test on Render (Q31).** Repeat the 300 places through the Worker a few hours after the first test. Don't change the Worker's secret before then. If the Worker is limited, stop and ask.
+None. The second weather test on Render passed on 26 December 2026 (Q31).

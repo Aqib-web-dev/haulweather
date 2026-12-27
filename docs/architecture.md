@@ -195,8 +195,8 @@ share a secret in chat.
 The visitor limits must already work in this version, because anyone could use up the
 TomTom allowance.
 
-**Full deploy, once the weather works.** Finish the second weather test first. The test app
-uses the current Worker secret, so changing it earlier would break that test.
+**Full deploy, once the weather works.** The second weather test passed on 26 December 2026
+(Q31). Keep the test app, the test repository and the current Worker secret until this deploy.
 
 6. Make a new Worker secret. It goes to your clipboard with no line break at the end, which
    could break the header:

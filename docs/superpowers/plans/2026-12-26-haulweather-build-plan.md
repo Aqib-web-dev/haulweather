@@ -14,18 +14,47 @@
 
 Use superpowers:subagent-driven-development, one feature at a time. **Where this section and the skill disagree, this section wins.**
 
-**Stops**
+**Ready before the first run,** checked on 26 December 2026: uv is 0.14.0 (Task 0.1) and `gh` is logged in (Task 3.2).
 
-- Stop at the end of each feature, even though the skill says not to pause. Also stop wherever a task says to stop, ask or show the owner something.
-- If a helper finds something undecided, stop and ask the owner. Don't guess.
+**The runs and the stops**
+
+| Order | What happens |
+|---|---|
+| Run 1 | Features 0, 1 and 2, then Tasks 3.1 and 3.2, without stopping |
+| **Stop 1** | The owner tries a real trip and does Task 3.3. Then they say yes |
+| Run 2 | Record Task 3.3, then Features 4 to 8, without stopping |
+| Browser testing | A fresh session. The owner starts Django first |
+| **Stop 2** | The owner reads the report and says yes |
+| Feature 9 | Keeps its own stops |
+
+**The owner's yes, given in advance on 26 December 2026.** It covers only these:
+
+- One squashed commit on `main` for each of Features 0 to 8, plus the one in Task 3.1, and only when the full check passes.
+- Creating the private repository, and pushing `main` to it once the search in Task 3.2 finds nothing private. **Never make it public.**
+
+Anything else still needs a yes: the browser testing commit, any later push, and everything in Feature 9.
+
+**Between stops**
+
+- Save anything marked "for the report" in section 6, with what was seen and the command that makes it again.
+- "How to check it" is done at Stop 1, in Browser testing or at Stop 2. Each heading says which.
+- Leave a requirement unticked until its whole proof has been run.
+- Tick each step in this plan as it finishes, and commit the tick with the task. Tick the "Finish" step in the squashed commit itself. A new session looks at the current branch and `git log`, then carries on from the first unticked step inside a task. The checkboxes in section 1 are rules, not steps, so they stay unticked.
+- If something is undecided, don't guess. Add it to "Open questions" in `docs/requirements.md` and carry on with tasks that don't depend on it.
+
+**Stop early only if:**
+
+- nothing else can be done without an answer;
+- a check still fails after 3 real attempts to fix it; or
+- it needs a new dependency, money, a secret, or a change to the assignment's rules.
 
 **Branches and commits**
 
-- Work in this folder, on a local branch made from `main` for each feature: `feature-0-setup`, `feature-1-trip-form`, `feature-2-routes`, `feature-3-render-check`, `feature-4-weather-risk`, `feature-5-recommendation`, `feature-6-heatmap`, `feature-7-additions`, `feature-8-final-checks`, `feature-9-launch`.
+- Work in this folder, on a local branch made from `main` for each feature: `feature-0-setup`, `feature-1-trip-form`, `feature-2-routes`, `feature-3-render-check`, `feature-4-weather-risk`, `feature-5-recommendation`, `feature-6-heatmap`, `feature-7-additions`, `feature-8-final-checks`, `browser-testing`, `feature-9-launch`.
 - No worktree, because `.env`, `.venv` and `node_modules` wouldn't be in it.
 - Helpers may commit each task on that branch only. Never on `main`, never pushed, and with no AI attribution.
-- At the stop: the full check, then the owner's own check, then the owner's yes. Then squash the branch into one commit on `main` with `git switch main`, `git merge --squash <branch>` and `git commit`. Don't use the finishing-a-development-branch menu.
-- Some features have a commit in the middle (Tasks 3.1, 9.2 and 9.4). Ask for the owner's yes there too, squash the same way, then start a new branch from `main` for the rest, such as `feature-3-render-check-2`.
+- At the end of a feature: run the full check, then squash the branch into one commit on `main` with `git switch main`, `git merge --squash <branch>` and `git commit`. Don't use the finishing-a-development-branch menu.
+- Some features have a commit in the middle (Tasks 3.1, 9.2 and 9.4). Squash the same way, then start a new branch from `main` for the rest, such as `feature-3-render-check-2`. Tasks 9.2 and 9.4 each need their own yes.
 
 **What each helper gets**
 
@@ -35,14 +64,15 @@ Use superpowers:subagent-driven-development, one feature at a time. **Where this
 
 **What a helper never gets**
 
-- An owner step: `brew`, `.env`, BE-RUN, Render, Cloudflare, creating repositories or pushing.
+- An owner step: `brew`, `.env`, BE-RUN, Render or Cloudflare. A helper never opens `.env` or runs a command that loads it.
+- Creating repositories, pushing or committing on `main`. The main session does those.
 
 ## 1. How to use this plan
 
-- One feature at a time, in order. Each ends with a **stop** and the owner's yes.
+- One feature at a time, in order. Each ends with the full check and one commit on `main`. The stops are in "How to run this plan".
 - `Q` and `IDs` are in [requirements.md](../../requirements.md). "Spec" is the [design spec](../specs/2026-12-25-weather-aware-truck-routing-design.md). If they conflict with the assignment, the assignment wins.
 - **This plan has no app code**, as asked. It gives file paths, function names, data shapes, test cases with their expected values, and commands. The code is written during the build, test first.
-- If something doesn't work as written here, or isn't decided, stop and ask.
+- If something doesn't work as written here, or isn't decided, follow "Between stops" above.
 
 ### Rules for every task
 
@@ -54,8 +84,8 @@ Use superpowers:subagent-driven-development, one feature at a time. **Where this
 - [ ] Clear every cache in `settings.CACHES` before each test. They stay in memory for the whole run, so one test can change the next.
 - [ ] No test calls a real service. TomTom replies in tests are made up, never recorded. Open-Meteo replies may be recorded.
 - [ ] Never save or log anything from TomTom, a trip, a place text or a web address that holds the key.
-- [ ] No commit on `main` and no push without the owner's yes. Helpers may commit on the feature's local branch. No AI attribution. Never skip hooks or amend a published commit.
-- [ ] Tick a requirement only after running its proof and showing the result.
+- [ ] No commit on `main` and no push beyond the advance yes in "How to run this plan". Helpers may commit on the feature's local branch. No AI attribution. Never skip hooks or amend a published commit.
+- [ ] Tick a requirement only after running its whole proof. Put the result in section 6 for the report.
 
 ### Commands used throughout
 
@@ -70,7 +100,7 @@ Run from the main folder unless it says otherwise.
 
 `.env.example` has only placeholders, so tests can load it.
 
-### The full check, run at every stop
+### The full check, run at the end of every feature
 
 ```bash
 uv run --no-project --python backend/.venv/bin/python --env-file .env.example python backend/manage.py test trips
@@ -86,7 +116,9 @@ backend/.venv/bin/ruff format --check backend
 
 Expected: every command exits 0, with no failed or skipped tests. The build is part of the check because a wrong MapLibre worker import passes the type check and only fails in the build.
 
-**At every stop:** show the owner the real output, let them do "How to check it", fix what they find, tick the proven requirements in `docs/requirements.md`, then ask for a yes to squash the branch into one commit on `main`. Check first that `git config user.email` is the noreply address and that `git status` lists no `.env`, `docs/assignment.md` or `docs/assignment.pdf`.
+**Before every commit on `main`:** the full check passes, `git config user.email` is the noreply address, and `git status` lists no `.env`, `docs/assignment.md` or `docs/assignment.pdf`. Tick the proven requirements in `docs/requirements.md` in the same commit.
+
+**At Stops 1 and 2:** show the owner the real output, everything saved in section 6 and the open questions. Fix what they find, then wait for a yes. A fix at Stop 1 is its own commit, and needs a yes.
 
 ## 2. Approved by the owner on 26 December 2026
 
@@ -104,6 +136,7 @@ Expected: every command exits 0, with no failed or skipped tests. The build is p
 |---|---|
 | `backend/requirements-dev.txt`, `backend/ruff.toml` | Ruff and its settings, kept off Render |
 | `frontend/package-lock.json`, `frontend/eslint.config.js`, `frontend/playwright.config.ts`, `frontend/e2e/` | Locked versions, ESLint settings and the real-browser tests |
+| `docs/browser-test-cases.md` | The browser test cases and their results |
 | Small files beside the listed ones, such as `features/map/nearestCheckpoint.ts` | Keep `TripMap.tsx` readable and testable. All are named in the tasks below |
 
 **My readings of things the documents leave open:**
@@ -210,10 +243,10 @@ Reply: `waiting` or `busy` as above, or `{status: "done", grid: {overall: [text]
 
 **Files:** Create `.python-version`, `.nvmrc`, `backend/requirements.txt`, `backend/requirements-dev.txt`. Modify `docs/requirements.md`, `docs/architecture.md`.
 
-The Mac has uv 0.11.8, which doesn't know Python 3.14.10. uv 0.14.0 does. The Mac's Node is 22.22.0, and nvm is installed.
+The Mac has uv 0.14.0, which knows Python 3.14.10. The Mac's Node is 22.22.0, and nvm is installed.
 
 - [ ] Add the packages from section 2 to Q34 in `docs/requirements.md`, and its extra files to section 2 of `docs/architecture.md`.
-- [ ] The owner runs `brew upgrade uv`. `uv --version` should be 0.14.0 or later.
+- [x] `uv --version` is 0.14.0 or later.
 - [ ] Write `.python-version` with `3.14.10` and `.nvmrc` with `26.15.1`.
 - [ ] Run `uv python install 3.14.10`, then `source ~/.nvm/nvm.sh && nvm install`. `node --version` should print `v26.15.1`. In a new terminal, run `nvm use` in the main folder first.
 - [ ] Write `requirements.txt`: `django==6.1.4`, `djangorestframework==3.18.3`, `gunicorn==27.0.1`, `whitenoise==6.12.0`, `tzfpy==2.2.0`. Write `requirements-dev.txt`: `-r requirements.txt` and `ruff==0.17.8`.
@@ -264,14 +297,14 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - [ ] Write the files. Run the full check from section 1. Expected: all pass.
 - [ ] In `README.md`, replace the status line that says there is no app to run, and add the setup commands from Task 0.1.
 
-### How to check it
+### How to check it (at Stop 1)
 
 1. `cp .env.example .env`, then open `.env` yourself. Put in your TomTom key, and set `WEATHER_URL` to `https://api.open-meteo.com/v1/forecast`.
 2. Run BE-RUN in one terminal and FE-RUN in another.
 3. Open `http://localhost:5173`. You should see the haulweather heading.
 4. Open `http://localhost:5173/api/health`. You should see `{"status":"ok"}`, which shows the page reaches Django.
 
-- [ ] **Stop:** run the full check, show the results and wait for a yes. Suggested commit: `Set up Django, React and the code checks`.
+- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Set up Django, React and the code checks`.
 
 ---
 
@@ -362,7 +395,7 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - [ ] Browser test at 375 and 1280 px: every box is visible with no sideways scrolling.
 - [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
-### How to check it
+### How to check it (at Stop 1)
 
 1. Start both servers. In From, type `dal`. You should see up to 5 places including Dallas, TX, and no business names or whole states.
 2. Type `qzxvkj wqpz`. You should see "No match for 'qzxvkj wqpz'".
@@ -371,7 +404,7 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 5. Turn Wi-Fi off and type a new place. You should see "You're offline". Turn it on and press Retry.
 6. Narrow the window to phone size. Nothing should be cut off. Plan doesn't show routes yet.
 
-- [ ] **Stop:** run the full check, show the results and wait for a yes. Suggested commit: `Add the trip form, place search and visitor limits`.
+- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add the trip form, place search and visitor limits`.
 
 ---
 
@@ -529,7 +562,7 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 - [ ] Tests first: each text comes from the reply unchanged. Choosing Route 2 changes the list and the map. The route-count message shows. Screenshots at 375 and 1280 px have nothing cut off.
 - [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
-### How to check it
+### How to check it (at Stop 1)
 
 1. Plan Dallas to Austin for tomorrow at 2:20 PM, 45,000 lb, 25 miles. You should see "Finding truck routes", then grey routes on the map and a summary for each.
 2. The first checkpoint should say 2:20 PM CST and 0 h. The last should match the route's total time.
@@ -540,8 +573,8 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 7. Start another search and press Cancel. The form should keep your text.
 8. Look at the terminal running Django. It should show two times for each search. Local Django also prints the address of each request, which Render won't.
 
-- [ ] Show screenshots of a real trip at 375 and 1280 px.
-- [ ] **Stop:** run the full check, show the results and wait for a yes. Suggested commit: `Show truck routes, checkpoints and arrival times on the map`.
+- [ ] For the report: screenshots at 375 and 1280 px with made-up replies. The real trip is at Stop 1.
+- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Show truck routes, checkpoints and arrival times on the map`.
 
 ---
 
@@ -558,12 +591,13 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 
 - [ ] Check the version test with a wrong `.nvmrc` in a scratch copy. Expected: it stops before installing anything.
 - [ ] In the scratch copy, with a new Python environment, run `build.sh` and the start command with made-up settings. Expected: `/` gives the page with a 1-minute cache, `/assets/` files are cached for good, `/api/health` gives 200, and API replies are compressed.
-- [ ] Show the result and ask for a yes to commit, because Render builds from the pushed code. Suggested commit: `Add the Render build script`.
+- [ ] Run the full check. When it passes, squash into one commit on `main`, because Render builds from the pushed code: `Add the Render build script`. The advance yes covers it. Then start `feature-3-render-check-2`.
 
 ### Task 3.2: Private repository
 
-- [ ] Search every commit for `.env`, `docs/assignment`, keys, `workers.dev` and `onrender.com` addresses, and the owner's own email. Show the result. The `your-worker.your-name` placeholder is fine.
-- [ ] Ask for a yes, then create a **private** repository under the owner's GitHub account with `gh repo create` and push `main`. Confirm that it says private.
+- [ ] Search every commit for `.env`, `docs/assignment`, keys, `workers.dev` and `onrender.com` addresses, and the owner's own email. Save the result for the report. The `your-worker.your-name` placeholder is fine. **If it finds anything private, don't push.** Bring it to Stop 1.
+- [ ] If it finds nothing, create a **private** repository under the owner's GitHub account with `gh repo create` and push `main`. The advance yes covers both. Confirm that it says private.
+- [ ] **Stop 1.** Give the owner the report, then "How to check it" from Features 0, 1 and 2, then Task 3.3.
 
 ### Task 3.3: Deploy and check (the owner does this)
 
@@ -582,18 +616,14 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 9.9.9.9' "$APP/api
 Expected on a day with no earlier searches: 100 × `400` and 1 × `429`, then `429` for the faked header. Earlier searches mean fewer `400`s. On a phone with Wi-Fi off, place search should still work. Restart the service on Render to clear the counts.
 
 - [ ] **Stop and ask if** either TomTom request fails, or our own calculations take over 10 seconds.
-- [ ] Record the Node result in Q34, and the TomTom result and times in Q31.
+- [ ] Record the Node result in Q34, and the TomTom result and times in Q31. Tick IN-1 and RT-1 if the owner's real trips proved them.
+- [ ] **Finish:** after the owner's yes to carry on, run the full check. When it passes, squash into one commit on `main`: `Record the hosting checks`. Then start Feature 4.
 
-### Task 3.4: Second weather test (the owner does this)
+### Task 3.4: Second weather test (done)
 
-**Feature 4 can't start until this passes.** Don't change the Worker's secret or delete the test app first.
+- [x] The owner ran it on Render on 26 December 2026 at 3:58 AM PKT, a little over 2 hours after the first test. **It passed:** 300 of 300 places through the Worker in 1.8 s, and 0 of 300 directly ("Daily API request limit exceeded"). It is recorded in Q31, so Feature 4 doesn't wait for it.
 
-- [ ] A few hours after the first test, the owner runs the earlier `check.py` with the test app's address. It takes about 3 minutes. If the script has been cleared, write a small replacement in the scratchpad.
-- [ ] Expected, under "300 places through the Worker": 300 of 300.
-- [ ] If any were refused, **stop and ask**. Oracle's free server is next (Q31).
-- [ ] Record the result in Q31, clear "Open questions" in `docs/requirements.md` and update section 16 of the spec.
-
-- [ ] **Stop:** run the full check, show the results and wait for a yes to commit and push. Suggested commit: `Record the hosting checks`.
+Keep the test app, the test repository and the Worker secret as they are until Task 9.1.
 
 ---
 
@@ -730,18 +760,17 @@ Expected on a day with no earlier searches: 100 × `400` and 1 × `429`, then `4
 - [ ] Browser test: tap a checkpoint at 375 px, and take a screenshot with the card open and nothing covered.
 - [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
-### How to check it
+### How to check it (in Browser testing)
 
 1. Plan Denver to Salt Lake City with 45,000 lb. The grey routes should turn into colours, with a legend.
 2. Tap a checkpoint. A card should show its level, cause and arrival time. The list below should say the same. A Low checkpoint should say just "Low".
 3. Tap just beside one. The card should still open.
 4. Tap a checkpoint on another route. That route should be selected too.
-5. Compare one checkpoint's gusts with Open-Meteo's website for that place and hour. I will show you which one.
-6. Turn Wi-Fi off after the routes appear. The routes should stay, with a message and Retry.
+5. Compare one checkpoint's gusts with Open-Meteo's own reply for that place and hour.
+6. Lose the connection after the routes appear (faked). The routes should stay, with a message and Retry.
 7. Plan the same trip with 20,000 lb. Some levels may drop. Look for a gust between 35 and 54 mph to see it.
 
-- [ ] Show one screenshot checked line by line against the API reply.
-- [ ] **Stop:** run the full check, show the results and wait for a yes. Suggested commit: `Score the weather at each checkpoint`.
+- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Score the weather at each checkpoint`.
 
 ---
 
@@ -817,16 +846,15 @@ Expected on a day with no earlier searches: 100 × `400` and 1 × `429`, then `4
 - [ ] Browser test: screenshots at 375 px with the summary card not covering the legend or map buttons, and at 1280 px.
 - [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
-### How to check it
+### How to check it (in Browser testing)
 
 1. Plan Dallas to Austin. A card above the map should name the recommended route and why.
 2. Check the reason against the summaries: the miles and hours should be the same numbers.
 3. Select another route. The "Recommended" tag should stay where it is, and the map's summary should change.
-4. Find a trip with bad weather today, with a 45,000 lb load. A route with No Travel miles should be listed last with its reason. If there is none today, I will show you with made-up weather.
-5. Plan Seattle to Miami leaving in 10 days. Some checkpoints should be grey and say what is missing, like "Unknown: no wind, rain or snow forecast", with the leave-earlier message if the trip runs past the forecast.
+4. Find a trip with bad weather today, with a 45,000 lb load. A route with No Travel miles should be listed last with its reason. If there is none today, use made-up weather and label it "faked".
+5. Seattle to Miami leaving in 10 days, with made-up replies (faked), because only one long trip can be real. Some checkpoints should be grey and say what is missing, like "Unknown: no wind, rain or snow forecast", with the leave-earlier message if the trip runs past the forecast.
 
-- [ ] Show a real trip's screenshot with the tag, and 390 px screenshots of Los Angeles–New York and Denver–Salt Lake City with the line width and outline.
-- [ ] **Stop:** run the full check, show the results and wait for a yes. Suggested commit: `Recommend the best route and explain why`.
+- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Recommend the best route and explain why`.
 
 ---
 
@@ -867,17 +895,16 @@ Expected on a day with no earlier searches: 100 × `400` and 1 × `429`, then `4
 - [ ] Tests first: hours 0, 24 and 48 show the right texts and colours. Moving it sends no requests and doesn't change the route line, the recommendation, the lists or an open card. Arrow keys move it. A new search sets it back to 0.
 - [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
-### How to check it
+### How to check it (in Browser testing)
 
 1. Plan Denver to Salt Lake City. Coloured squares should appear along the routes, about 25 miles on each side.
 2. Drag the slider. The squares and circles should change at once. The route line should not.
 3. Check both labels and the day and time.
 4. Open a checkpoint card and drag the slider. The card should not change.
 5. Plan Los Angeles to New York. You should see the "approximate" message. A countdown may appear first.
-6. Turn Wi-Fi off during "Loading the heatmap…". The results should stay, with Retry for the heatmap.
+6. Lose the connection during "Loading the heatmap…" (faked). The results should stay, with Retry for the heatmap.
 
-- [ ] Show sample points checked against the forecast data, a recording of the slider, and the two 390 px trips in Chrome's red, green and blue colour-blindness modes, with some Unknown squares.
-- [ ] **Stop:** run the full check, show the results and wait for a yes. Suggested commit: `Add the heatmap and 48-hour slider`.
+- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add the heatmap and 48-hour slider`.
 
 ---
 
@@ -895,7 +922,7 @@ Expected on a day with no earlier searches: 100 × `400` and 1 × `429`, then `4
 - [ ] Back end tests first: Overall is the worst of the three. 40 mph with 45,000 lb is Severe in Wind and Overall. Wind missing with Low rain: Overall and Wind are Unknown and Rain is Low. Wind missing with 1.2 in/hr of rain: Overall is No Travel.
 - [ ] Page tests first: each button shows its own levels at the slider's hour, sends no request, and changes nothing else. A 375 px screenshot shows one row and the legend.
 - [ ] Run BE-TEST `trips`, FE-TEST and `npm run e2e`, see the new tests fail, write the code, see them pass.
-- [ ] Show the owner the buttons working before starting Task 7.2.
+- [ ] For the report: a 375 px screenshot of each button pressed. Finish this before starting Task 7.2.
 
 ### Task 7.2: Truck marker
 
@@ -909,14 +936,14 @@ Expected on a day with no earlier searches: 100 × `400` and 1 × `429`, then `4
 - [ ] Page tests first: the marker is at `truck_positions[sliderHour]` of the selected route, the same hour as the heatmap. It moves with no request. Choosing another route moves it.
 - [ ] Run BE-TEST `trips` and `npm run e2e`, see the new tests fail, write the code, see them pass.
 
-### How to check it
+### How to check it (in Browser testing)
 
 1. Plan Denver to Salt Lake City and press Wind, Rain and Snow. The squares should change at once and the route line should not.
 2. Drag the slider from 0. The truck should start at Denver, move along the selected route and stop at Salt Lake City.
 3. Plan Los Angeles to New York. The truck should stop for 10 steps after 11 hours, and the message about 48 hours should show.
 4. Select another route. The truck should jump to it.
 
-- [ ] **Stop:** run the full check, show the results and wait for a yes. Suggested commit: `Add heatmap conditions and the truck marker`.
+- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add heatmap conditions and the truck marker`.
 
 ---
 
@@ -932,7 +959,7 @@ Messages were built with their features. This checks that none is missing.
 
 - [ ] Browser test at 375 px, one screenshot each, for all 16 rows of the table in spec section 12, and for every loading state in section 11, with slow and failing made-up replies.
 - [ ] For each: the words match, there is a Retry only where the table has one, it retries only that part, the form keeps its text, and screen readers are told (`role="alert"` or `role="status"`).
-- [ ] Show the owner the table with a pass and a screenshot for each row.
+- [ ] For the report: the table with a pass and a screenshot for each row.
 
 ### Task 8.2: Phone and laptop sizes
 
@@ -952,16 +979,82 @@ Messages were built with their features. This checks that none is missing.
 
 ### Task 8.4: Code review
 
-- [ ] Run a code review of the whole app. Fix or discuss every finding. Look for repeated rules, unused code, vague names and wording built on the page instead of the back end.
+- [ ] Run a code review of the whole app. Fix every finding. If a fix isn't decided, add it to the open questions. Look for repeated rules, unused code, vague names and wording built on the page instead of the back end.
 - [ ] Check every test in spec section 13 against a real test, and add any that is missing.
 
-### How to check it
+### How to check it (at Stop 2)
 
 1. Look through the table of messages and screenshots.
 2. Use the app at phone size for a few minutes, on a short trip and a long one.
 3. Look at the speed numbers.
 
-- [ ] **Stop:** run the full check, show the results and wait for a yes. Suggested commit: `Check messages, sizes and speed`.
+- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Check messages, sizes and speed`.
+
+---
+
+## Browser testing
+
+Run this in a **fresh session** after Feature 8, on the branch `browser-testing`. The owner starts Django with BE-RUN. The session starts the page with FE-RUN.
+
+**Rules**
+
+- Use Claude in Chrome on `http://localhost:5173` only. Never the live link.
+- **Limits for the whole session, including retests:**
+
+| What | Limit |
+|---|---|
+| Real trips | 10, and only 1 of them long |
+| TomTom place lookups | 40. Typing can send several |
+| Open-Meteo places | 3,000 |
+
+- Keep a running count at the top of `docs/browser-test-cases.md`, updated after every case. Check that the next case fits before starting it. **Stop real requests at any limit.** Free cases can carry on.
+- Count a trip's places as all its checkpoints plus all its heatmap points, as if none were saved. Los Angeles to New York is about 1,150.
+- Run many cases on one real trip.
+- Negative cases are free. Form errors send nothing. Service failures are faked by replacing `window.fetch` in the page, and labelled "faked". Reloading the page removes the fake. Never use up a real limit to see its message.
+- Never copy TomTom's replies into the file. Write our own words, levels and counts.
+
+### Task B.1: Write the cases
+
+**Files:** Create `docs/browser-test-cases.md`.
+
+- [ ] Write it from the assignment, `docs/requirements.md` and the spec, **before reading any app code**. Never quote the assignment in it.
+- [ ] Give each case an ID, a requirement ID, steps, the expected result, a type (happy or negative), a cost (real or free) and a result, which starts as "not run".
+- [ ] Cover every requirement that shows on the page, each with happy and negative cases: IN-1 to IN-3, RT-1, WX-1 to WX-3, RISK-1 to RISK-6, REC-1 to REC-4, MAP-1 to MAP-3, HEAT-1, HEAT-2, PROJ-1, PROJ-4, ADD-1 and ADD-2.
+- [ ] Include every "How to check it" step from Features 4 to 7.
+- [ ] For RISK and REC cases, work out the answer by hand from the readings and totals shown. A faked weather reply already has its level, so it can't prove a rule. If today's weather has no such level, write "not run" and why. The unit tests cover it.
+- [ ] Share the cases between these real trips, which leaves 4 for retests:
+
+| Real trip | Used for |
+|---|---|
+| Denver to Salt Lake City, 45,000 lb | Risk, card, heatmap, slider, buttons, marker |
+| The same, 20,000 lb | Load rules |
+| Dallas to Austin | Recommendation and summaries |
+| Chicago to Milwaukee | Fewer than 3 routes |
+| A trip with bad weather that day, 45,000 lb | No Travel, High and Severe |
+| Los Angeles to New York, the one long trip | Rests, approximate heatmap, over 48 hours |
+
+### Task B.2: Run them
+
+- [ ] Run each case, and write pass or fail in the file **right after it**, with what was seen. Never mark a case passed without running it. If one can't be run, write "not run" and why.
+- [ ] After a failure, write it down and carry on.
+- [ ] On the real trips, collect the proofs for MAP-1, MAP-2, MAP-3, HEAT-1 and HEAT-2: screenshots checked line by line against the API reply, and a recording of the slider.
+- [ ] Check one checkpoint's gusts and 3 heatmap points against Open-Meteo's own reply, asked for from the terminal. Add those places to the count.
+
+### Task B.3: Phone sizes with Playwright
+
+**Files:** Modify `frontend/e2e/sizes.spec.ts`.
+
+A Chrome window may not go as narrow as 375 px, so Playwright covers it, with made-up replies.
+
+- [ ] Run every 375 px test, and record the results against their cases.
+- [ ] Take 390 px screenshots of made-up trips shaped like Los Angeles–New York and Denver–Salt Lake City, showing the line width and outline. Take them again in the red, green and blue colour-blindness modes, with some Unknown squares.
+
+### Task B.4: Fix and rerun
+
+- [ ] For each failure, write a test that fails for the same reason, fix it, and see the test pass.
+- [ ] Rerun the failed cases and any case the fix could affect, within the same limits. Keep the first result and add the new one.
+- [ ] Run the full check. Tick the requirements that are now fully proven.
+- [ ] **Stop 2:** show the owner the case results, the final counts, everything in section 6 and the open questions. After a yes, squash into one commit on `main`: `Test the app in the browser and fix what failed`.
 
 ---
 
@@ -971,7 +1064,7 @@ Messages were built with their features. This checks that none is missing.
 
 ### Task 9.1: Final deploy (the owner does this)
 
-- [ ] After a yes, push `main` to the private repository.
+- [ ] Search every commit again as in Task 3.2. Then, after a yes, push `main` to the private repository.
 - [ ] Follow steps 6 to 9 of [architecture.md](../../architecture.md) section 7: new Worker secret, deploy the Worker, set the same secret and `WEATHER_URL` on Render, deploy, and check that the Worker refuses a request without the secret (403). Keep the name `weather-worker`.
 - [ ] Time Los Angeles–New York from the log: routes, weather and heatmap. **Over 10 seconds: stop and ask.**
 - [ ] **How to check it:** plan a full trip on the live link from a laptop, then from a phone on mobile data. Everything in Features 1 to 7 should work.
@@ -1020,14 +1113,14 @@ Messages were built with their features. This checks that none is missing.
 
 ## 5. Every requirement and its task
 
-"Ticked at" is the stop where its whole proof has been run.
+"Ticked at" is when its whole proof has been run.
 
 | ID | Built in | Ticked at |
 |---|---|---|
-| IN-1 | 1.2, 1.3, 1.4, 1.5 | Feature 2, with a real trip |
+| IN-1 | 1.2, 1.3, 1.4, 1.5 | Stop 1, with a real trip |
 | IN-2 | 1.1, 1.5, 2.5 | Feature 2 |
 | IN-3 | 1.5, 4.1, 4.3 | Feature 4 |
-| RT-1 | 2.1, 2.3, 2.4, 2.5, 2.6 | Feature 2 |
+| RT-1 | 2.1, 2.3, 2.4, 2.5, 2.6 | Stop 1, with 3 routes on a real trip |
 | WX-1 | 2.2 | Feature 2 |
 | WX-2 | 1.1, 2.2 | Feature 2 |
 | WX-3 | 4.1, 4.2a, 4.2b, 4.3, 4.4, 5.2 | Feature 5 |
@@ -1041,16 +1134,16 @@ Messages were built with their features. This checks that none is missing.
 | REC-2 | 5.1, 5.2 | Feature 5 |
 | REC-3 | 5.1, 5.2 | Feature 5 |
 | REC-4 | 5.2, 5.3 | Feature 5 |
-| MAP-1 | 2.7a, 2.7b, 4.5, 5.3, 6.2 | Feature 6, once the heatmap is drawn with the background blocked |
-| MAP-2 | 2.8, 4.3, 4.5, 6.3 | Feature 6, once the slider is shown not to change the card |
-| MAP-3 | 2.8, 5.1, 5.3 | Feature 5 |
-| HEAT-1 | 2.3, 2.7a, 2.7b, 6.1, 6.2 | Feature 6 |
-| HEAT-2 | 6.1, 6.3 | Feature 6 |
+| MAP-1 | 2.7a, 2.7b, 4.5, 5.3, 6.2, B.2, B.3 | Browser testing |
+| MAP-2 | 2.8, 4.3, 4.5, 6.3, B.2 | Browser testing |
+| MAP-3 | 2.8, 5.1, 5.3, B.2 | Browser testing |
+| HEAT-1 | 2.3, 2.7a, 2.7b, 6.1, 6.2, B.2, B.3 | Browser testing |
+| HEAT-2 | 6.1, 6.3, B.2 | Browser testing |
 | DEL-1 | 3.2, 9.3 | Feature 9 |
 | DEL-2 | 1.3, 3.1, 3.3, 3.4, 4.2a, 4.2b, 4.4, 9.1 and `worker/` | Feature 9 |
 | DEL-3 | 9.4 | Feature 9 |
 | EVAL-1 | 6.2, 6.3, 8.3, 9.1 | Feature 9, after the real phone |
-| EVAL-2 | 0.2, 0.3, every stop, 8.4 | Feature 8 |
+| EVAL-2 | 0.2, 0.3, every full check, 8.4, B.4 | Browser testing, after its fixes |
 | EVAL-3 | 9.2 | Feature 9 |
 | PROJ-1 | 1.5, 2.8, 4.5, 5.3, 8.2 | Feature 8 |
 | PROJ-2 | Every task, 8.4 | Feature 8 |
@@ -1058,3 +1151,9 @@ Messages were built with their features. This checks that none is missing.
 | PROJ-4 | 1.3, 1.4, 1.5, 2.6, 2.7a, 2.7b, 4.4, 5.3, 6.2, 8.1 | Feature 8 |
 | ADD-1 | 7.1 | Feature 7 |
 | ADD-2 | 7.2 | Feature 7 |
+
+## 6. Notes for the next report
+
+Add what was found, and the command that makes it again. Clear it after each stop. Never put a secret or a live address here.
+
+None yet.
