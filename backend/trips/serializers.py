@@ -28,7 +28,7 @@ HOW_TO_FIX = {
     "origin": PICK_START,
     "destination": "Pick a destination from the list",
     "departure_local": "Enter the departure date and time",
-    "load_lb": "Enter a load from 0 to 50,000 lb",
+    "load_lb": "Enter a whole number from 0 to 50,000 lb",
     "interval_miles": "Pick 10, 25 or 50 miles",
 }
 

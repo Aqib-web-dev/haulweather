@@ -12,7 +12,6 @@ import PlaceField from './PlaceField'
 
 const INTERVALS_MILES = [10, 25, 50]
 const MAXIMUM_LOAD_LB = 50_000
-const PICK_MESSAGE = 'Type a place and pick it from the list'
 
 // The body of an error reply. `field` names the box at fault.
 export type FormError = { field?: keyof Trip; message: string }
@@ -75,14 +74,14 @@ export default function TripForm({ serverError, isPlanning, planButtonRef }: Pro
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const loadPounds = readLoad(load)
+    // The same words as the back end's, in serializers.py.
     // Put on the page at once, so the wrong boxes are marked before one is looked for.
     flushSync(() =>
       setErrors({
-        origin: origin ? undefined : PICK_MESSAGE,
-        destination: destination ? undefined : PICK_MESSAGE,
+        origin: origin ? undefined : 'Pick a starting place from the list',
+        destination: destination ? undefined : 'Pick a destination from the list',
         departure_local: departure ? undefined : 'Enter the departure date and time',
-        load_lb:
-          loadPounds === null ? 'Enter a whole number from 0 to 50,000 lb, like 42000' : undefined,
+        load_lb: loadPounds === null ? 'Enter a whole number from 0 to 50,000 lb' : undefined,
       }),
     )
     if (!origin || !destination || !departure || loadPounds === null) {

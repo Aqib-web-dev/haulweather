@@ -506,7 +506,7 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 **Files:** Modify `backend/trips/views.py`, `backend/trips/serializers.py`, `backend/trips/urls.py`. Test: `backend/trips/tests/test_routes_api.py`.
 
 - `TripSerializer` checks the inputs in spec section 2. `BackupsSerializer` checks what the page sends back: 1 or 2 kept routes, at most 20,000 points each, coordinates in range, and a departure from 2 hours ago to 10 days ahead. Django already refuses requests over 2.5 MB, but with an HTML page, so `handle_error` turns that into a 400 `invalid` reply.
-- Messages: "Pick a starting place from the list", "The two places must be different", "That time has passed. Pick a time from now on", "Pick a time in the next 10 days", "2:30 AM doesn't exist on March 14, because the clocks go forward", "Enter a load from 0 to 50,000 lb".
+- Messages: "Pick a starting place from the list", "The two places must be different", "That time has passed. Pick a time from now on", "Pick a time in the next 10 days", "2:30 AM doesn't exist on March 14, because the clocks go forward", "Enter a whole number from 0 to 50,000 lb".
 - `RoutesView`: choose the departure once, get the routes and the credit together, drop routes that leave the US, build the reply. No routes left gives `leaves_us`. 1 or 2 gives `needs_backups`.
 - Names are "Route 1", "Route 2" and "Route 3", and don't change later.
 - `route_count_note` with fewer than 3 after the backups: "Only 2 distinct routes found. Other truck routes were too similar, much longer or left the US." If one of the two backup requests failed, say so instead: "Couldn't look for another route. Showing the 2 we found."
@@ -1051,16 +1051,16 @@ Start this while Feature 8 is being built, in the same session (changed on 27 De
 
 **Files:** Create `docs/browser-test-cases.md`.
 
-- [ ] Write it from the assignment, `docs/requirements.md` and the spec, **before reading any app code**. Never quote the assignment in it.
-- [ ] Give each case an ID, a requirement ID, steps, the expected result, a type (happy or negative), a cost (real or free) and a result, which starts as "not run".
-- [ ] Cover every requirement that shows on the page, each with happy and negative cases: IN-1 to IN-3, RT-1, WX-1 to WX-3, RISK-1 to RISK-6, REC-1 to REC-4, MAP-1 to MAP-3, HEAT-1, HEAT-2, PROJ-1, PROJ-4, ADD-1 and ADD-2.
-- [ ] Include every "How to check it" step from Features 4 to 7.
-- [ ] Include the Stop 1 checks. The owner ran only three trips there (Dallas to Austin, Denver to Salt Lake City, Los Angeles to New York) and said they worked. Everything else starts as "not run":
+- [x] Write it from the assignment, `docs/requirements.md` and the spec, **before reading any app code**. Never quote the assignment in it.
+- [x] Give each case an ID, a requirement ID, steps, the expected result, a type (happy or negative), a cost (real or free) and a result, which starts as "not run".
+- [x] Cover every requirement that shows on the page, each with happy and negative cases: IN-1 to IN-3, RT-1, WX-1 to WX-3, RISK-1 to RISK-6, REC-1 to REC-4, MAP-1 to MAP-3, HEAT-1, HEAT-2, PROJ-1, PROJ-4, ADD-1 and ADD-2.
+- [x] Include every "How to check it" step from Features 4 to 7.
+- [x] Include the Stop 1 checks. The owner ran only three trips there (Dallas to Austin, Denver to Salt Lake City, Los Angeles to New York) and said they worked. Everything else starts as "not run":
   - An empty form, a load of 60000, a nonsense place, being offline (faked), and Cancel keeping the form's text.
   - Every other "How to check it" step from Features 0, 1 and 2, such as the place list, a street address, tapping a route, fewer than 3 routes, no truck road, and the first and last arrival times.
   - The two times for Los Angeles to New York, which were not noted. Django's terminal shows them, so ask the owner.
-- [ ] For RISK and REC cases, work out the answer by hand from the readings and totals shown. A faked weather reply already has its level, so it can't prove a rule. If today's weather has no such level, write "not run" and why. The unit tests cover it.
-- [ ] Share the cases between these 4 real trips, which leaves 6 for retests:
+- [x] For RISK and REC cases, work out the answer by hand from the readings and totals shown. A faked weather reply already has its level, so it can't prove a rule. If today's weather has no such level, write "not run" and why. The unit tests cover it.
+- [x] Share the cases between these 4 real trips, which leaves 6 for retests:
 
 | Real trip | Used for |
 |---|---|
@@ -1071,10 +1071,10 @@ Start this while Feature 8 is being built, in the same session (changed on 27 De
 
 ### Task B.2: Run them
 
-- [ ] Run each case, and write pass or fail in the file **right after it**, with what was seen. Never mark a case passed without running it. If one can't be run, write "not run" and why.
-- [ ] After a failure, write it down and carry on.
-- [ ] On the real trips, collect the proofs for MAP-1, MAP-2, MAP-3, HEAT-1 and HEAT-2: screenshots checked line by line against the API reply, and a recording of the slider.
-- [ ] Check one checkpoint's gusts and 3 heatmap points against Open-Meteo's own reply, asked for from the terminal. Add those places to the count.
+- [x] Run each case, and write pass or fail in the file **right after it**, with what was seen. Never mark a case passed without running it. If one can't be run, write "not run" and why.
+- [x] After a failure, write it down and carry on.
+- [x] On the real trips, collect the proofs for MAP-1, MAP-2, MAP-3, HEAT-1 and HEAT-2: screenshots checked line by line against the API reply, and a recording of the slider.
+- [x] Check one checkpoint's gusts and 3 heatmap points against Open-Meteo's own reply, asked for from the terminal. Add those places to the count.
 
 ### Task B.3: Phone sizes with Playwright
 
@@ -1082,15 +1082,15 @@ Start this while Feature 8 is being built, in the same session (changed on 27 De
 
 A Chrome window may not go as narrow as 375 px, so Playwright covers it, with made-up replies.
 
-- [ ] Run every 375 px test, and record the results against their cases.
+- [x] Run every 375 px test, and record the results against their cases.
 - [x] Take 390 px screenshots of made-up trips shaped like Los Angeles–New York and Denver–Salt Lake City, showing the line width and outline. Take them again in the red, green and blue colour-blindness modes, with some Unknown squares.
 
 ### Task B.4: Fix and rerun
 
-- [ ] For each failure, write a test that fails for the same reason, fix it, and see the test pass.
-- [ ] Rerun the failed cases and any case the fix could affect, within the same limits. Keep the first result and add the new one.
-- [ ] Run the full check. Tick the requirements that are now fully proven.
-- [ ] **Stop 2:** show the owner the case results, the final counts, everything in section 6 and the open questions. After a yes, squash into one commit on `main`: `Test the app in the browser and fix what failed`.
+- [x] For each failure, write a test that fails for the same reason, fix it, and see the test pass.
+- [x] Rerun the failed cases and any case the fix could affect, within the same limits. Keep the first result and add the new one.
+- [x] Run the full check. Tick the requirements that are now fully proven.
+- [x] **Stop 2:** show the owner the case results, the final counts, everything in section 6 and the open questions. After a yes, squash into one commit on `main`: `Test the app in the browser and fix what failed`.
 
 ---
 
@@ -1102,7 +1102,7 @@ A Chrome window may not go as narrow as 375 px, so Playwright covers it, with ma
 
 - [ ] Search every commit again as in Task 3.2. Then, after a yes, push `main` to the private repository.
 - [ ] Follow steps 6 to 9 of [architecture.md](../../architecture.md) section 7: new Worker secret, deploy the Worker, set the same secret and `WEATHER_URL` on Render, deploy, and check that the Worker refuses a request without the secret (403). Keep the name `weather-worker`.
-- [ ] Time Los Angeles–New York from the log: routes, weather and heatmap. **Over 10 seconds: stop and ask.**
+- [ ] Time Los Angeles–New York from the log: routes, weather and heatmap, with 25-mile checkpoints and again with 10-mile ones, which may pass 10 seconds by estimate. **Over 10 seconds: stop and ask.**
 - [ ] **How to check it:** plan a full trip on the live link from a laptop, then from a phone on mobile data. Everything in Features 1 to 7 should work.
 - [ ] On the phone, pan, pinch and drag the slider with Los Angeles–New York open. Record it, for EVAL-1.
 - [ ] Repeat the visitor limit check from Task 3.3, then restart the service.
@@ -1197,7 +1197,7 @@ The notes from Run 1 were cleared after Stop 1. They are in this file at commit 
 
 - **Real requests sent by mistake, 26 December 2026.** While checking Task 4.2a, a reviewer changed the address on a scratch copy and ran the tests. Up to 18 requests probably reached Open-Meteo directly from this Mac. They held only Denver, Cheyenne and a made-up secret. The project's own tests send nothing outside. Every later check runs with outside connections blocked.
 - **Real place searches sent by mistake, 26 December 2026.** While measuring the checkpoint card in Task 4.5, a helper's throwaway script removed the browser tests' block on real requests. The test server passed them to the owner's running Django. Up to 48 place searches for "dall" and "chic" probably reached TomTom, out of 2,500 a month. They also count towards that Django's 100 place searches a day for this Mac. No routes, weather or map requests got out. The test server now passes nothing on (`preview` in `frontend/vite.config.ts`).
-- **If Open-Meteo is down while 8 visitors search at once**, all 8 of the server's threads can wait for up to 50 seconds, and the health check can't answer. From Render's docs, not tested: it stops sending visitors after 15 seconds and restarts the app after 60. The 50-second limit from Task 4.2b avoids the restart, not the pause. See open question 2.
+- **If Open-Meteo is down while 8 visitors search at once**, all 8 of the server's threads can wait for up to 50 seconds, and the health check can't answer. From Render's docs, not tested: it stops sending visitors after 15 seconds and restarts the app after 60. The 50-second limit from Task 4.2b avoids the restart, not the pause. See question 2 of Stop 2 in requirements.md.
 - **Not tried yet:** an iPhone, and whether the map stays still when a phone's address bar hides.
 - **Timing our own calculations (Task 4.0).** To see it, from the `backend` folder: `uv run --no-project --python .venv/bin/python --env-file ../.env.example python -m trips.tests.time_big_trip`. The Render numbers are estimates: the Mac time multiplied by X. **X is about 13.8** (5.6 s on Render, 0.405 s on the Mac), the same in 3 runs. So all three together must take under about 0.72 s on the Mac.
 

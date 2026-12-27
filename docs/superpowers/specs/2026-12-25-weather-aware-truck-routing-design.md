@@ -233,8 +233,8 @@ Ruled-out routes are still listed, after the others, fewest No Travel miles firs
   map's own. The colours are in Q30 and work for colour-blind drivers.
 - **Drawing order:** background, heatmap squares, checkpoint circles, roads, routes,
   place names, "Recommended" tag, truck marker.
-- The route line has a dark outline and gets thinner when zoomed out, so it does not
-  hide the heatmap.
+- The route line has a dark outline with a thin light edge around it, and gets thinner
+  when zoomed out, so it does not hide the heatmap.
 - The form appears first. The map code loads separately.
 - The TomTom and Open-Meteo credits are always visible under the map.
 

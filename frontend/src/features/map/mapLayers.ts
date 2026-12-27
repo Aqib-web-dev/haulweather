@@ -25,8 +25,19 @@ const CIRCLE_CORNERS = 32
 
 // Pixels when zoomed out (zoom 3 and below) and zoomed in (zoom 6 and above).
 type LineWidths = [zoomedOut: number, zoomedIn: number]
-const SELECTED = { line: [1.2, 4], withOutline: [2.5, 7] } satisfies Record<string, LineWidths>
-const OTHERS = { line: [0.8, 2.5], withOutline: [1.8, 4.5] } satisfies Record<string, LineWidths>
+const SELECTED = {
+  line: [1.2, 4],
+  withOutline: [2.5, 7],
+  withEdge: [3.3, 8.6],
+} satisfies Record<string, LineWidths>
+const OTHERS = {
+  line: [0.8, 2.5],
+  withOutline: [1.8, 4.5],
+  withEdge: [2.6, 6.1],
+} satisfies Record<string, LineWidths>
+
+// Outside the dark outline, which is hard to see over No Travel's dark purple.
+const EDGE_COLOR = '#ffffff'
 
 export type TripOnMap = {
   routes: TruckRoute[]
@@ -137,13 +148,15 @@ function routeLine(
   }
 }
 
-// The selected route's outline and line both come after the others, so nothing covers them.
+// All of the selected route comes after the others, so nothing covers it.
 function routeLayers(selectedRouteId: string): LayerSpecification[] {
   const isSelected: FilterSpecification = ['==', ['get', 'route_id'], selectedRouteId]
   const isOther: FilterSpecification = ['!', isSelected]
   return [
+    routeLine('other-routes-edge', isOther, EDGE_COLOR, OTHERS.withEdge),
     routeLine('other-routes-outline', isOther, ROUTE_OUTLINE_COLOR, OTHERS.withOutline),
     routeLine('other-routes', isOther, LEVEL_COLOR, OTHERS.line),
+    routeLine('selected-route-edge', isSelected, EDGE_COLOR, SELECTED.withEdge),
     routeLine('selected-route-outline', isSelected, ROUTE_OUTLINE_COLOR, SELECTED.withOutline),
     routeLine('selected-route', isSelected, LEVEL_COLOR, SELECTED.line),
   ]

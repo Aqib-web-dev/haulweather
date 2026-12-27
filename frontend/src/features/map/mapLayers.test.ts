@@ -12,8 +12,10 @@ const noLayers: StyleSpecification = { version: 8, sources: {}, layers: [] }
 const LEVEL_COLOR = ['coalesce', ['feature-state', 'color'], '#74787d']
 
 const OUR_ROUTES = [
+  'other-routes-edge',
   'other-routes-outline',
   'other-routes',
+  'selected-route-edge',
   'selected-route-outline',
   'selected-route',
 ]
@@ -169,6 +171,8 @@ describe('route lines', () => {
     expect(OUR_ROUTES.map((id) => lineLayer(id).filter)).toEqual([
       ['!', isSelected],
       ['!', isSelected],
+      ['!', isSelected],
+      isSelected,
       isSelected,
       isSelected,
     ])
@@ -177,17 +181,21 @@ describe('route lines', () => {
   test.each([
     ['selected-route', 1.2, 4],
     ['selected-route-outline', 2.5, 7],
+    ['selected-route-edge', 3.3, 8.6],
     ['other-routes', 0.8, 2.5],
     ['other-routes-outline', 1.8, 4.5],
+    ['other-routes-edge', 2.6, 6.1],
   ])('%s is %f px wide zoomed out and %f px zoomed in', (id, zoomedOut, zoomedIn) => {
     const width = ['interpolate', ['linear'], ['zoom'], 3, zoomedOut, 6, zoomedIn]
     expect(lineLayer(id).paint?.['line-width']).toEqual(width)
   })
 
-  test('take the colour of their level, grey until then, with a dark outline and no gap at a bend', () => {
+  test('take the colour of their level, grey until then, with a dark outline, a light edge and no gap at a bend', () => {
     expect(OUR_ROUTES.map((id) => lineLayer(id).paint?.['line-color'])).toEqual([
+      '#ffffff',
       '#1f2933',
       LEVEL_COLOR,
+      '#ffffff',
       '#1f2933',
       LEVEL_COLOR,
     ])

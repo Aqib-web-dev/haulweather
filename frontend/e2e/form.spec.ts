@@ -40,7 +40,7 @@ test('asks for a pick when Enter is pressed on typed text', async ({ page }) => 
 
   await from.press('Enter')
 
-  await expect(from).toHaveAccessibleDescription('Type a place and pick it from the list')
+  await expect(from).toHaveAccessibleDescription('Pick a starting place from the list')
 })
 
 // A date typed only in part is what the browser would stop with its own popup.

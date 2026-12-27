@@ -7,9 +7,10 @@ import TripForm, { type FormError } from './TripForm'
 const dallas: Place = { label: 'Dallas, TX', latitude: 32.77, longitude: -96.79, state_code: 'TX' }
 const chicago: Place = { label: 'Chicago, IL', latitude: 41.88, longitude: -87.63, state_code: 'IL' }
 
-const pickMessage = 'Type a place and pick it from the list'
+const originMessage = 'Pick a starting place from the list'
+const destinationMessage = 'Pick a destination from the list'
 const departureMessage = 'Enter the departure date and time'
-const loadMessage = 'Enter a whole number from 0 to 50,000 lb, like 42000'
+const loadMessage = 'Enter a whole number from 0 to 50,000 lb'
 
 const fetchFake = vi.fn(async (request: Request) => {
   const { pathname, searchParams } = new URL(request.url)
@@ -104,7 +105,7 @@ test('says how to fix each empty box, and starts no search', () => {
 
   plan()
 
-  expect(alerts()).toEqual([pickMessage, pickMessage, departureMessage, loadMessage])
+  expect(alerts()).toEqual([originMessage, destinationMessage, departureMessage, loadMessage])
   for (const box of [from(), to(), departure(), load()]) {
     expect(box.getAttribute('aria-invalid')).toBe('true')
   }
@@ -113,8 +114,8 @@ test('says how to fix each empty box, and starts no search', () => {
 })
 
 test.each([
-  ['From', pickMessage],
-  ['To', pickMessage],
+  ['From', originMessage],
+  ['To', destinationMessage],
   ['Departure', departureMessage],
   ['Load', loadMessage],
 ] as const)('starts no search when only %s is empty, and says so', async (empty, message) => {
@@ -134,7 +135,7 @@ test('keeps each hint beside its error, and reads out only the error', () => {
 
   expect(messageOf(departure())).toBe(`${departureMessage}Local time at the starting place`)
   expect(messageOf(load())).toBe(`${loadMessage}Cargo only, in lb`)
-  expect(alerts()).toEqual([pickMessage, pickMessage, departureMessage, loadMessage])
+  expect(alerts()).toEqual([originMessage, destinationMessage, departureMessage, loadMessage])
 })
 
 test('starts a search with the trip as typed', async () => {
@@ -212,8 +213,8 @@ test('asks for a pick when a place was typed, or edited after picking', async ()
 
   plan()
 
-  expect(messageOf(from())).toBe(pickMessage)
-  expect(messageOf(to())).toBe(pickMessage)
+  expect(messageOf(from())).toBe(originMessage)
+  expect(messageOf(to())).toBe(destinationMessage)
   expect(store.getState().trip.searchNumber).toBe(0)
 })
 
@@ -222,16 +223,16 @@ test('clears the error of the box that changes, and keeps the others', async () 
   plan()
 
   change(load(), '1')
-  expect(alerts()).toEqual([pickMessage, pickMessage, departureMessage])
+  expect(alerts()).toEqual([originMessage, destinationMessage, departureMessage])
 
   change(departure(), '2026-12-28T14:20')
-  expect(alerts()).toEqual([pickMessage, pickMessage])
+  expect(alerts()).toEqual([originMessage, destinationMessage])
 
   // Typing is a change too, before anything is picked.
   focus(from())
   change(from(), 'da')
-  expect(alerts()).toEqual([pickMessage])
-  expect(messageOf(to())).toBe(pickMessage)
+  expect(alerts()).toEqual([destinationMessage])
+  expect(messageOf(to())).toBe(destinationMessage)
 
   focus(to())
   change(to(), 'ch')
@@ -239,16 +240,16 @@ test('clears the error of the box that changes, and keeps the others', async () 
 })
 
 test.each([
-  ['From', from, 'dall', dallas],
-  ['To', to, 'chic', chicago],
-])("clears %s's error when a match is picked from the list", async (name, box, typed, place) => {
+  ['From', from, 'dall', dallas, originMessage],
+  ['To', to, 'chic', chicago, destinationMessage],
+])("clears %s's error when a match is picked from the list", async (name, box, typed, place, message) => {
   renderForm()
   // Plan moves to the first wrong box, so From is filled to leave the driver in To.
   if (name === 'To') await pick(from(), 'dall', dallas)
   await search(box(), typed)
   // As Enter with nothing highlighted does: the error shows with the list still open.
   plan()
-  expect(messageOf(box())).toBe(pickMessage)
+  expect(messageOf(box())).toBe(message)
 
   fireEvent.click(screen.getByRole('option', { name: place.label }))
 
@@ -327,7 +328,7 @@ test('keeps the other errors when a server error arrives', () => {
 
   sendBack({ field: 'departure_local', message: 'Pick a later time' })
 
-  expect(alerts()).toEqual([pickMessage, pickMessage, 'Pick a later time', loadMessage])
+  expect(alerts()).toEqual([originMessage, destinationMessage, 'Pick a later time', loadMessage])
 })
 
 test('says "Planning…" and turns the button off while a search runs', () => {

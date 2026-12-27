@@ -62,21 +62,21 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Map
 
-- [ ] **MAP-1** Show all routes on a map, with the recommended one clear. (Q30, Q32)
-  - Proof: screenshot of a real trip, and unit tests that the line has one piece per checkpoint, that the pieces meet at the halfway points, and that simplifying keeps every cut point. Also, for Q30: a test of the drawing order, with the route lines under the place names; tests that with OpenFreeMap's style blocked the routes and heatmap are still drawn, the message and Retry show, and Retry brings the background back; a test that the TomTom and Open-Meteo credits show on both the normal and the plain background; and 390 px screenshots of Los Angeles–New York and Denver–Salt Lake City showing the line width and dark outline.
+- [x] **MAP-1** Show all routes on a map, with the recommended one clear. (Q30, Q32)
+  - Proof: screenshot of a real trip, and unit tests that the line has one piece per checkpoint, that the pieces meet at the halfway points, and that simplifying keeps every cut point. Also, for Q30: a test of the drawing order, with the route lines under the place names; tests that with OpenFreeMap's style blocked the routes and heatmap are still drawn, the message and Retry show, and Retry brings the background back; a test that the TomTom and Open-Meteo credits show on both the normal and the plain background; and 390 px screenshots of Los Angeles–New York and Denver–Salt Lake City showing the line width, dark outline and light edge.
   - Proof: tests that the "Recommended" tag is on the recommended route where it is furthest from the others, that it stays there when another route is selected, that there is no tag when no route is recommended, and that the selected route is drawn last and wider than the others.
-- [ ] **MAP-2** Show checkpoints with their risk levels and ETAs. (Q9, Q17, Q20, Q35)
+- [x] **MAP-2** Show checkpoints with their risk levels and ETAs. (Q9, Q17, Q20, Q35)
   - Proof: component test that includes the cause of the level, plus a screenshot checked against the API response.
   - Proof: tests that tapping a checkpoint on the map shows its level, cause and ETA there, with the same words as the list below; that a near miss still opens the nearest one; that tapping another route's checkpoint also selects that route; that moving the slider doesn't change what it shows; and that it makes no network calls. A 375 px screenshot with it open.
-- [ ] **MAP-3** Show a summary for each route. (Q6, Q13, Q35)
+- [x] **MAP-3** Show a summary for each route. (Q6, Q13, Q35)
   - Proof: component test, unit tests that the average reads "Not enough weather data" with all weather missing and just over 25%, and shows the unknown miles at exactly 25%, plus a screenshot checked against the API response.
   - Proof: tests that the selected route's total time, miles and average risk show on the map, match its full summary below, change when another route is selected, and read "Checking weather" and "Not enough weather data" when they should. A 375 px screenshot showing it doesn't cover the legend or controls.
 
 ## Heatmap
 
-- [ ] **HEAT-1** Show a weather heatmap along the trip corridor. (Q20, Q21)
+- [x] **HEAT-1** Show a weather heatmap along the trip corridor. (Q20, Q21)
   - Proof: screenshot of a real trip, with sample points checked against the forecast data, and a test that a checkpoint has the same level on the route line and the heatmap at the same place and hour. Also, for Q30: a test that no checkpoint circle is wider than a grid square, at 10, 25 and 50 miles on both grids, and the same two screenshots viewed through a colour-blindness simulator, with some Unknown squares.
-- [ ] **HEAT-2** A 0–48 hour slider changes the forecast hour shown. (Q4, Q22)
+- [x] **HEAT-2** A 0–48 hour slider changes the forecast hour shown. (Q4, Q22)
   - Proof: test at hours 0, 24 and 48, a test that the recommendation and route colours do not change when it moves, and a screen recording showing both labels and the day and time.
 
 ## Deliverables
@@ -96,7 +96,7 @@ Tick an item only after its proof has been run and the result shown.
 
 - [ ] **EVAL-1** The UI, map and heatmap are smooth and fast. (Q23)
   - Proof: browser performance recording of the finished app with 3 routes, with the processor slowed, while panning, pinch zooming and dragging the slider, then the same on a real phone. The test page in Q30 does not count, so don't tick this before then.
-- [ ] **EVAL-2** The code is clean.
+- [x] **EVAL-2** The code is clean.
   - Proof: tests and production build pass, and a final code review has no open findings.
 - [ ] **EVAL-3** The documentation is clear.
   - Proof: the app runs from a fresh clone using only the README.
@@ -237,7 +237,7 @@ requirements. Ask before adding any other extras.
 - **Q30** The map uses MapLibre (`maplibre-gl`, approved, with no React wrapper) and OpenFreeMap's Positron background, which needs no key.
   - **Heatmap:** solid squares for the grid points, with checkpoints as solid circles on top. A circle's radius is half the checkpoint interval, but it is never wider than one grid square, so it can't cover squares that have a closer forecast. The slider only changes colours (`setFeatureState`).
   - **Drawing order:** background, squares, circles, roads, routes, place names, truck marker.
-  - **Route line:** 1.2 px wide (2.5 with its outline) at zoom 3 and below, growing to 4 px (7 with its outline) at zoom 6 and above. The outline is dark (`#1f2933`), because white barely shows on some level colours and the line often matches the square under it.
+  - **Route line:** 1.2 px wide (2.5 with its outline, 3.3 with its light edge) at zoom 3 and below, growing to 4 px (7 and 8.6) at zoom 6 and above. The outline is dark (`#1f2933`), because white barely shows on some level colours and the line often matches the square under it. Outside it is a thin white edge, because the dark outline is hard to see over No Travel squares (contrast 1.16). Every route has both.
   - **Colours**, the same for the heatmap and route line: Low `#75bf87`, Moderate `#fbcc33`, High `#f78902`, Severe `#c01a1e`, No Travel `#4f214c`, Unknown `#74787d`. The legend always shows the words too.
   - **Long trips:** the message is "The heatmap is approximate on long trips. Zoom in for more detail."
   - **Background fails:** if OpenFreeMap's style fails or takes over 10 seconds, use a plain background so the routes and heatmap still show, with "Map background failed" and Retry. Show the same message if only its map tiles fail. Layers can't rely on the background's own layers being there.
@@ -360,38 +360,24 @@ No iPhone has been tried.
 | 10 | Heatmap points in the backups reply | May use simplified lines (Q24) |
 | 11 | New wording in Tasks 1.3 to 2.8 | Keep it |
 
+## Stop 2 (27 December 2026)
+
+The results of every browser test are in [browser-test-cases.md](browser-test-cases.md).
+
+**The owner's answers** to the 7 open questions, and 2 more asked at Stop 2. All as suggested:
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Arrivals before the forecast starts | "Unknown", as today. The first hour we have is a later hour's weather, and could show a false Low |
+| 2 | Open-Meteo is slow | Start nothing new after 50 seconds, and the page asks again, as today. Not "busy" |
+| 3 | Cancel while the weather is being checked | Clears the routes and keeps the form's text, as today |
+| 4 | Extra miles at a milder level | Not in the reason, as today. The summaries show them |
+| 5 | Routes that tie on screen | Keep "add up to slightly fewer before rounding" |
+| 6 | Where the map's route summary sits | Along the map's top edge, as today (Q35) |
+| 7 | A No Travel route over No Travel squares | Add a thin light edge to every route (Q30) |
+| 8 | `rests` and `origin_time_zone` in the replies, which the page doesn't use | Keep them (Q25) |
+| 9 | 10-mile checkpoints on the longest trip may take 9.9 to 10.7 seconds of our own work on Render, by estimate | Go on, and measure it on Render in Task 9.1. Over 10 seconds: stop and ask |
+
 ## Open questions
 
-Each one has a safe answer in place, so the build carries on. Change any of them.
-
-1. **Arrivals before the forecast starts.** A forecast starts at 00:00 UTC of the day it was
-   fetched. If the weather is asked for again just after that, for a trip that left more than
-   an hour before it, the first checkpoints are earlier than the forecast. For now they are
-   "Unknown". The other choice is to use the first hour we have, but that is a later hour's
-   weather and could show a false Low.
-2. **Open-Meteo is slow.** Batches go out one at a time and each can take up to 40 seconds, so
-   a long trip, or several visitors at once, could take minutes in one request. The page stops
-   waiting at 150 seconds, and Render restarts an app whose health check fails for 60 seconds.
-   For now a request starts nothing new after 50 seconds, and the page asks again and carries
-   on from what is saved. The other choice is to say "busy" instead of asking again.
-3. **Cancel while the weather is being checked.** The routes are already on the page by then.
-   For now Cancel clears them, as it does earlier in a search, and the form keeps its text. The
-   other choice is to keep the routes and stop only the weather.
-4. **Extra miles at a milder level.** The reason names the worst level the recommended route
-   avoids, and any level worse than that where it has more. It doesn't mention extra miles at
-   a milder level. So it can say "avoids 50 Severe miles" when the route also has 375 more
-   High miles. The summaries show both, and the order of the routes is right (Q12). The other
-   choice is to add them, like "avoids 50 Severe miles, but has 375 more High miles".
-5. **Routes that tie on screen.** Severe and unknown miles are added before rounding, so two
-   routes can show the same miles while one has slightly fewer. The reason then says so: "Its
-   Severe miles and miles with no weather data add up to slightly fewer before rounding". The
-   words are ours. It never came up in about 370,000 made-up trips with real spacing.
-6. **Where the map's route summary sits.** It is a line along the map's top edge, not drawn
-   over the map, so it never hides a route, the legend or an open checkpoint card. At 320 px
-   there is no room over the map beside an open card. The other choice is to draw it over the
-   map, where it covers part of it (Q35).
-7. **A No Travel stretch of route is hard to see over No Travel squares.** The route's dark
-   outline is close to that dark purple (contrast 1.16, where Severe is 2.39 and the rest are
-   over 3). The level is still right, and the road is easy to see before and after it. For now
-   the outline stays as decided in Q30. The other choice is a thin light edge outside the dark
-   one, for every route.
+None.
