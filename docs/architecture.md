@@ -21,7 +21,8 @@ Browser (React page)
   and works out no risk, times or totals (Q24, Q25).
 - **Django:** all the calculations. It has no database. Forecasts and visitor limits live
   in memory and are lost when it sleeps (Q26, Q31).
-- **Worker:** passes on weather requests and nothing else (Q31).
+- **Worker:** passes on weather requests and nothing else (Q31). Django names itself
+  `weather-client` to it, because Cloudflare refuses Python's own name with a 403 (`error code: 1010`).
 
 On the live app, the TomTom key exists only on Render. The Worker's secret exists on Render and Cloudflare.
 
@@ -229,16 +230,26 @@ TomTom allowance.
 **Full deploy, once the weather works.** The second weather test passed on 26 December 2026
 (Q31). Keep the test app, the test repository and the current Worker secret until this deploy.
 
-6. Make a new Worker secret. It goes to your clipboard with no line break at the end, which
-   could break the header:
+6. In the `worker` folder, run `npx wrangler deploy`. It prints the Worker's address. On
+   Render, set `WEATHER_URL` to that address with `/v1/forecast` at the end, and leave the
+   `WORKER_SECRET` box open and empty.
+7. Run this as one block, with the Worker's address filled in. It makes a new secret, sends it
+   to Cloudflare, tests it, and copies it at the very end. Copying anything in between would
+   replace it. It should print `with secret: 200`.
 
    ```
-   openssl rand -hex 32 | tr -d '\n' | pbcopy
+   {
+   W=https://your-worker.your-name.workers.dev
+   S=$(openssl rand -hex 32)
+   printf %s "$S" | npx wrangler secret put WORKER_SECRET
+   sleep 15
+   curl -s -o /dev/null -w 'with secret: %{http_code}\n' -H "X-Worker-Secret: $S" \
+     "$W/v1/forecast?latitude=40&longitude=-75&hourly=rain"
+   printf %s "$S" | pbcopy
+   }
    ```
 
-7. In the `worker` folder, run `npx wrangler deploy`, then
-   `npx wrangler secret put WORKER_SECRET` and paste it.
-8. Paste the same value into `WORKER_SECRET` on Render, add `WEATHER_URL` and deploy.
+8. Paste it into `WORKER_SECRET` on Render straight away, then choose **Save and deploy**.
 9. Check that the Worker refuses a request without the secret, then plan a real trip.
 10. Repeat the visitor limit check, and time the weather and heatmap calculations for Los
     Angeles–New York. If they take over 10 seconds, stop and decide what to do.

@@ -142,6 +142,8 @@ def _forecast_request(places: list[Point]) -> Request:
     headers = {"Accept-Encoding": "gzip"}
     if urlsplit(settings.WEATHER_URL).hostname != OPEN_METEO_HOST:
         headers["X-Worker-Secret"] = settings.WORKER_SECRET
+        # Cloudflare refuses Python's own name ("error code: 1010") before the Worker sees it.
+        headers["User-Agent"] = "weather-client"
     return Request(f"{settings.WEATHER_URL}?{query}", headers=headers)
 
 

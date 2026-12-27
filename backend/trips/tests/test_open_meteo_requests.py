@@ -152,6 +152,10 @@ class RequestTests(OpenMeteoTestCase):
                 (request,) = self.requests()
                 self.assertTrue(request.full_url.startswith(address))
                 self.assertEqual(request.get_header("X-worker-secret"), secret)
+                # Cloudflare refuses Python's own name before the Worker sees the request.
+                self.assertEqual(
+                    request.get_header("User-agent"), "weather-client" if secret else None
+                )
                 self.assertNotIn(SECRET, request.full_url)
                 self.assertNotIn(TOMTOM_KEY, f"{request.full_url} {request.header_items()}")
 
