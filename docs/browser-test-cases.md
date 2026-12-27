@@ -273,7 +273,7 @@ Real: 1 trip, 2 lookups, up to 200 places. Tomorrow 2:20 PM, 25 miles.
 | T3-13 | MAP-1 | Look at the map before touching it | The recommended route is selected. It has a small "Recommended" tag where it is furthest from the others | happy | real | Pass on T1. The tag is on Route 1 near Cheyenne, furthest from the others |
 | T3-14 | MAP-1 | Click another route's line, away from checkpoints | That line gets thicker and is drawn on top. The checkpoint list changes. The tag stays where it was | negative | real | Pass on T1. Zoomed in and clicked 60 px from any checkpoint: Route 3 selected, no card, tag did not move |
 | T3-15 | REC-1 | Look at the order of the summaries | The order from F, recommended first. The names stay Route 1, 2 and 3 and may be out of order. Ruled-out routes are last | happy | real | Pass on T1. Order 1, 2, 3, the same as the script's Then: Pass on T5 too. Order 3, 1, 2: recommended first, ruled-out last |
-| T3-16 | PROJ-4 | Look at Django's terminal | Two times for each search step: waiting and our own calculations. No place or address in those lines. Local Django also prints request addresses, which is expected | happy | real | not run |
+| T3-16 | PROJ-4 | Look at Django's terminal | Two times for each search step: waiting and our own calculations. No place or address in those lines. Local Django also prints request addresses, which is expected | happy | real | Pass, read from Render's log on 27 December 2026: two times for each step, and no line with a place or a request address |
 
 ## T4: Chicago to Milwaukee, 45,000 lb
 
@@ -333,7 +333,7 @@ Note the two times in Django's terminal for each step.
 | T6-11 | ADD-2 | Look at the message, then move to 48 | "Arrives after the 48-hour forecast shown". The truck is not at New York | negative | real | Pass. At 48 the truck is by Chicago, with "Arrives after the 48-hour forecast shown" |
 | T6-12 | MAP-1 | Look at the whole trip zoomed out | Every line is thin with a dark outline, and the heatmap still shows on both sides. Zooming in makes the lines thicker | happy | real | Pass |
 | T6-13 | MAP-3 | Read the map's summary | Total time includes rest, and miles have a comma, like "71.4 h total, 2,790 miles, …" | happy | real | Pass. "72.3 h total, 2,821 miles, average risk 1.1 of 5, between Low and Moderate" |
-| T6-14 | PROJ-4 | Note the times from Django's terminal for routes, backups if any, weather and heatmap | Two times each. Write them here. They replace the ones not noted at Stop 1, so ask the owner to read them out | happy | real | Seen from the page: routes 14.1 s, weather 2.1 s, heatmap 5.3 s and then 3.2 s. The owner reads out Django's two times each at Stop 2 |
+| T6-14 | PROJ-4 | Note the times from Django's terminal for routes, backups if any, weather and heatmap | Two times each. Write them here. They replace the ones not noted at Stop 1, so ask the owner to read them out | happy | real | Seen from the page: routes 14.1 s, weather 2.1 s, heatmap 5.3 s and then 3.2 s. Django's own two times were read from Render's log instead, on the same trip with 40,000 lb. They are in Q31 |
 
 ## C: Which rule decided
 
@@ -477,15 +477,17 @@ All free, with made-up replies. 375 px wide unless it says otherwise.
 
 For the owner, after the launch deploy, because `localhost` isn't on the phone. These count against the live app, not this session.
 
+The owner ran all of them on 27 December 2026 on a Pixel phone, on the live app, with a Los Angeles to New York trip open. No recording was kept. No iPhone has been tried.
+
 | ID | Requirement | Steps | Expected result | Type | Cost | Result |
 |---|---|---|---|---|---|---|
-| H-01 | PROJ-1 | Owner: drag one finger up and down on the map | The page scrolls, the map doesn't move, and "Use two fingers to move the map" shows | negative | real, live app | not run |
-| H-02 | MAP-1 | Owner: use two fingers to move and pinch the map | The map moves and zooms | happy | real, live app | not run |
-| H-03 | MAP-1 | Owner: tap a route with one finger | It is selected | happy | real, live app | not run |
-| H-04 | MAP-2 | Owner: tap near a small checkpoint with a thumb | The nearest one's card opens | happy | real, live app | not run |
-| H-05 | IN-2 | Owner: open the empty Departure box | The phone's date and time picker opens and fills the box | happy | real, live app | not run |
-| H-06 | PROJ-1 | Owner: turn the phone sideways with results open | Nothing is cut off and the map still works | happy | real, live app | not run |
-| H-07 | HEAT-2 | Owner: drag the slider with a thumb | It moves smoothly and the page doesn't scroll instead | happy | real, live app | not run |
+| H-01 | PROJ-1 | Owner: drag one finger up and down on the map | The page scrolls, the map doesn't move, and "Use two fingers to move the map" shows | negative | real, live app | Pass, 27 December 2026: the page scrolled and the message showed |
+| H-02 | MAP-1 | Owner: use two fingers to move and pinch the map | The map moves and zooms | happy | real, live app | Pass, 27 December 2026: moved and zoomed smoothly |
+| H-03 | MAP-1 | Owner: tap a route with one finger | It is selected | happy | real, live app | Pass, 27 December 2026: the other route was selected |
+| H-04 | MAP-2 | Owner: tap near a small checkpoint with a thumb | The nearest one's card opens | happy | real, live app | Pass, 27 December 2026: the card opened |
+| H-05 | IN-2 | Owner: open the empty Departure box | The phone's date and time picker opens and fills the box | happy | real, live app | Pass, 27 December 2026: the picker opened and filled the box |
+| H-06 | PROJ-1 | Owner: turn the phone sideways with results open | Nothing is cut off and the map still works | happy | real, live app | Pass, 27 December 2026: nothing cut off, and the map still worked |
+| H-07 | HEAT-2 | Owner: drag the slider with a thumb | It moves smoothly and the page doesn't scroll instead | happy | real, live app | Pass, 27 December 2026: smooth, and the page stayed still |
 
 ## Where each check is covered
 
@@ -587,7 +589,7 @@ The documents disagree or don't say. Where a case touches one of these, it check
 | 8 | Whether the 10 seconds run from pressing Plan or from each step, and whether the message can show while the weather loads | Spec 278, plan 521 and 572 |
 | 9 | The label's example is "Weather at 2 PM" in one place and "Weather at 2:20 PM" in the others. Cases use the second | Requirements 172, spec 255, plan 914 |
 | 10 | The plan says negative cases are free, but a nonsense place and the other refused places need a real lookup | Plan 1036, against plan 401 |
-| 11 | Some phone checks were already tried on the live app and worked, but the plan says everything except the three trips starts as "not run". H-01, H-02, H-03, H-05 and H-06 stay "not run" | Requirements 342 to 345, against plan 1047 |
+| 11 | Some phone checks were already tried on the live app and worked, but the plan says everything except the three trips starts as "not run". H-01, H-02, H-03, H-05 and H-06 stayed "not run" until they were run again after the launch deploy | Requirements 342 to 345, against plan 1047 |
 | 12 | Whether the daily limit message has Retry. The spec says only "Try later" | Spec 298, plan 380 |
 | 13 | What a weather request that fails outright says. The spec says the busy message, but a server error has its own. A lost connection while the browser thinks it is online has no words | Spec 308 and 312, plan 234 |
 | 14 | How many places Los Angeles to New York needs. About 1,150 in one place, 345 checkpoints plus the grid in another, and 1,530 to 1,700 for coast to coast at 10 miles. The budget uses 1,150 | Plan 1034, 1107 and 1207 |

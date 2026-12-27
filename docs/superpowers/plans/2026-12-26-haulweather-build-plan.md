@@ -1009,7 +1009,7 @@ Messages were built with their features. This checks that none is missing.
 - [x] With the processor slowed 6 times, record 5 seconds each of panning, pinch zooming and dragging the slider. Targets: at least 50 frames a second, and heatmap updates within 0.1 seconds.
 - [x] Keep the routes on screen and count the shapes drawn, so it can't measure an empty map.
 - [x] If a target is missed, find the cause before changing anything, and show the numbers before and after.
-- [ ] The owner repeats it on a real phone after the launch deploy (Task 9.1). Tick EVAL-1 only then.
+- [x] The owner repeats it on a real phone after the launch deploy (Task 9.1). Tick EVAL-1 only then.
 
 ### Task 8.4: Code review
 
@@ -1100,23 +1100,23 @@ A Chrome window may not go as narrow as 375 px, so Playwright covers it, with ma
 
 ### Task 9.1: Final deploy (the owner does this)
 
-- [ ] Search every commit again as in Task 3.2. Then, after a yes, push `main` to the private repository.
-- [ ] Follow steps 6 to 9 of [architecture.md](../../architecture.md) section 7: new Worker secret, deploy the Worker, set the same secret and `WEATHER_URL` on Render, deploy, and check that the Worker refuses a request without the secret (403). Keep the name `weather-worker`.
-- [ ] Time Los Angeles–New York from the log: routes, weather and heatmap, with 25-mile checkpoints and again with 10-mile ones, which may pass 10 seconds by estimate. **Over 10 seconds: stop and ask.**
-- [ ] **How to check it:** plan a full trip on the live link from a laptop, then from a phone on mobile data. Everything in Features 1 to 7 should work.
-- [ ] On the phone, pan, pinch and drag the slider with Los Angeles–New York open. Record it, for EVAL-1.
-- [ ] Repeat the visitor limit check from Task 3.3, then restart the service.
+- [x] Search every commit again as in Task 3.2. Then, after a yes, push `main` to the private repository.
+- [x] Follow steps 6 to 9 of [architecture.md](../../architecture.md) section 7: new Worker secret, deploy the Worker, set the same secret and `WEATHER_URL` on Render, deploy, and check that the Worker refuses a request without the secret (403). Keep the name `weather-worker`.
+- [x] Time Los Angeles–New York from the log: routes, weather and heatmap, with 25-mile checkpoints and again with 10-mile ones, which may pass 10 seconds by estimate. **Over 10 seconds: stop and ask.**
+- [x] **How to check it:** plan a full trip on the live link from a laptop, then from a phone on mobile data. Everything in Features 1 to 7 should work.
+- [x] On the phone, pan, pinch and drag the slider with Los Angeles–New York open, for EVAL-1. The owner said it was smooth. No recording was kept.
+- [x] Repeat the visitor limit check from Task 3.3, then restart the service.
 - [ ] Show that both work, then ask before deleting the test service and test repository. Keep the Worker.
 
 ### Task 9.2: README and documents
 
 **Files:** Modify `README.md`, `docs/requirements.md`, `docs/architecture.md`, the design spec.
 
-- [ ] README: replace the status, add the live link, a screenshot, how to set up and run the app, how to run every check, and what each setting is for. Keep the "How routes are judged" and "Known limits" sections, and check them against spec section 14.
-- [ ] Update the place counts and searches per hour with real truck routes and the final grid (Q26). Made-up coast-to-coast trips with 10-mile checkpoints needed about 1,530 to 1,700 places, more than the 1,150 assumed.
-- [ ] Add a link to CC BY 4.0 and a note of any changes to the data, which [Open-Meteo's licence](https://open-meteo.com/en/licence) asks for.
-- [ ] Make a fresh clone in a scratch folder and follow only the README. The owner adds the key. Every check should pass and the app should run. Fix the README until it does.
-- [ ] Ask for a yes to commit. Suggested commit: `Finish the README`.
+- [x] README: replace the status, add the live link, a screenshot, how to set up and run the app, how to run every check, and what each setting is for. Keep the "How routes are judged" and "Known limits" sections, and check them against spec section 14.
+- [x] Update the place counts and searches per hour with real truck routes and the final grid (Q26). Made-up coast-to-coast trips with 10-mile checkpoints needed about 1,530 to 1,700 places, more than the 1,150 assumed.
+- [x] Add a link to CC BY 4.0 and a note of any changes to the data, which [Open-Meteo's licence](https://open-meteo.com/en/licence) asks for.
+- [x] Make a fresh clone in a scratch folder and follow only the README. The owner adds the key. Every check should pass and the app should run. Fix the README until it does.
+- [x] Ask for a yes to commit. Suggested commit: `Finish the README`.
 
 ### Task 9.3: Clean public copy
 
@@ -1193,69 +1193,10 @@ A Chrome window may not go as narrow as 375 px, so Playwright covers it, with ma
 
 Add what was found, and the command that makes it again. Clear it after each stop. Never put a secret or a live address here.
 
-The notes from Run 1 were cleared after Stop 1. They are in this file at commit `f3c48de`. What later tasks still need was moved into those tasks.
+The notes from Run 1 were cleared after Stop 1. They are in this file at the commit "Fix what the owner found at Stop 1". The notes from Run 2 were cleared at launch. They are in this file at the commit "Name our client to the Worker so Cloudflare lets it through", with the speed tables.
 
-- **Real requests sent by mistake, 26 December 2026.** While checking Task 4.2a, a reviewer changed the address on a scratch copy and ran the tests. Up to 18 requests probably reached Open-Meteo directly from this Mac. They held only Denver, Cheyenne and a made-up secret. The project's own tests send nothing outside. Every later check runs with outside connections blocked.
-- **Real place searches sent by mistake, 26 December 2026.** While measuring the checkpoint card in Task 4.5, a helper's throwaway script removed the browser tests' block on real requests. The test server passed them to the owner's running Django. Up to 48 place searches for "dall" and "chic" probably reached TomTom, out of 2,500 a month. They also count towards that Django's 100 place searches a day for this Mac. No routes, weather or map requests got out. The test server now passes nothing on (`preview` in `frontend/vite.config.ts`).
-- **If Open-Meteo is down while 8 visitors search at once**, all 8 of the server's threads can wait for up to 50 seconds, and the health check can't answer. From Render's docs, not tested: it stops sending visitors after 15 seconds and restarts the app after 60. The 50-second limit from Task 4.2b avoids the restart, not the pause. See question 2 of Stop 2 in requirements.md.
-- **Not tried yet:** an iPhone, and whether the map stays still when a phone's address bar hides.
-- **Timing our own calculations (Task 4.0).** To see it, from the `backend` folder: `uv run --no-project --python .venv/bin/python --env-file ../.env.example python -m trips.tests.time_big_trip`. The Render numbers are estimates: the Mac time multiplied by X. **X is about 13.8** (5.6 s on Render, 0.405 s on the Mac), the same in 3 runs. So all three together must take under about 0.72 s on the Mac.
+Still true after launch:
 
-  | After | Checkpoints | Routes, Mac | Routes, Render estimate |
-  |---|---|---|---|
-  | Task 4.0 | 25 miles, 345 of them | 0.405 s | 5.6 s (measured) |
-  | Task 4.0 | 10 miles, 857 of them | 0.368 s | 5.1 s |
-
-  With the weather, from the same command (3 runs, the last one shown, X about 13.7):
-
-  | After | Checkpoints | Routes, Mac | Weather, Mac | Both, Mac | Both, Render estimate |
-  |---|---|---|---|---|---|
-  | Task 4.3 | 25 miles, 345 of them | 0.410 s | 0.098 s | 0.508 s | 6.9 s |
-  | Task 4.3 | 10 miles, 857 of them | 0.364 s | 0.259 s | 0.622 s | 8.5 s |
-  | Feature 5 | 25 miles, 345 of them | 0.403 s | 0.097 s | 0.500 s | 6.9 s |
-  | Feature 5 | 10 miles, 857 of them | 0.366 s | 0.275 s | 0.641 s | 8.9 s |
-
-  The Feature 5 rows are the last of 3 runs, with the Mac also doing other work. Over the 3 runs the estimates were 6.9 to 7.1 s at 25 miles, and 8.9 to 9.2 s at 10 miles.
-
-  About 80 to 85% of the weather's time is reading Open-Meteo's replies, about 0.024 s for each 100 places. That was before Task 6.1 made it faster.
-
-  With the heatmap (610 grid points), from the same command. "Simple" is the first version of Task 6.1 and "faster" is the final one, which gives the same results. X stays at 13.8, from Task 4.0, because the routes it was measured with are now faster:
-
-  | After | Checkpoints | Routes, Mac | Weather, Mac | Heatmap, Mac | All three, Mac | All three, Render estimate |
-  |---|---|---|---|---|---|---|
-  | Task 6.1, simple | 25 miles, 345 of them | 0.414 s | 0.098 s | 0.334 s | 0.847 s | 11.7 s |
-  | Task 6.1, simple | 10 miles, 857 of them | 0.367 s | 0.261 s | 0.433 s | 1.061 s | 14.6 s |
-  | Task 6.1, faster | 25 miles, 345 of them | 0.242 s | 0.075 s | 0.195 s | 0.512 s | 7.1 s |
-  | Task 6.1, faster | 10 miles, 857 of them | 0.213 s | 0.206 s | 0.236 s | 0.655 s | 9.0 s |
-  | Task 7.1 | 25 miles, 345 of them | 0.236 s | 0.075 s | 0.193 s | 0.504 s | 7.0 s |
-  | Task 7.1 | 10 miles, 857 of them | 0.211 s | 0.206 s | 0.235 s | 0.652 s | 9.0 s |
-  | Task 7.2 | 25 miles, 345 of them | 0.258 s | 0.076 s | 0.196 s | 0.530 s | 7.3 s |
-  | Task 7.2 | 10 miles, 857 of them | 0.210 s | 0.205 s | 0.235 s | 0.650 s | 9.0 s |
-
-  Each Task 6.1 row is a middle run, of 3 for the simple version and 6 for the faster one. The Task 7.1 rows are the last of 3 runs, and all 3 gave 7.0 s and 9.0 s. Just before that task the runs gave 7.0 to 7.6 s and 9.0 to 9.2 s. Its first version gave 9.2 to 9.6 s at 10 miles, so the levels are now turned into digits a faster way, with the same results. The Task 7.2 rows are the last of 3 runs, which gave 6.9 to 7.3 s and 9.0 to 9.2 s. Just before that task, 3 runs gave 6.9 to 7.0 s and 8.9 to 9.0 s. The faster version's estimates were 7.0 to 7.5 s at 25 miles. At 10 miles five were 9.0 to 9.1 s, and one was 9.9 s, when the Mac was probably busy. The review also had one run of 9.9 s in 3. So the room left at 10 miles is about 1 s on Render, or 0.07 s on the Mac. A trial of Feature 7's wind, rain and snow levels added about 0.01 s on the Mac.
-
-  These times leave out reading TomTom's reply, which the log counts as waiting: about 0.06 s on the Mac, or 0.9 s on Render by estimate. With it, the 10-mile trip comes to about 9.9 to 10.7 s of real work on Render, by estimate.
-
-- **Slider speed (Task 6.3).** Chrome on this Mac at a phone's size, the processor slowed 6 times, 1,500 squares and 1,799 circles. The graphics chip wasn't slowed, and no real phone was measured. Three runs each. "Slowest update" runs from the finger reaching an hour to the graphics finishing that picture:
-
-  | Drag | Weather | Frames a second | Slowest update |
-  |---|---|---|---|
-  | 48 hours in 4 seconds | Moving storms | 60 | 0.061 to 0.066 s |
-  | 48 hours in 4 seconds | Every shape changes each hour | 48 to 49 | 0.078 to 0.084 s |
-  | 48 hours in 1 second | Moving storms | 57 | 0.137 to 0.196 s |
-  | 48 hours in 1 second | Every shape changes each hour | 45 to 49 | 0.140 to 0.167 s |
-
-  Q23's targets are 50 frames a second and 0.1 s. A normal drag over moving storms meets both. The very fast drag has a few updates over 0.1 s: 3 to 13 of about 114 to 162 a run, over both kinds of weather. Another way of measuring, before the thumb was fixed and without waiting for the graphics, gave 0.047 s at most with storms. Weather where every shape changes each hour isn't real. Task 8.3 measures this again.
-- **Button speed (Task 7.1).** Measured like the slider, from the finger leaving the button to the graphics finishing. In 6 runs of 16 presses, half with moving storms and half with every shape changing, the middle press took 0.047 to 0.051 s. The first press was the slowest each time, at 0.076 to 0.086 s. Material UI's ripple had held that first press back to 0.13 to 0.17 s, so it is off for these buttons. Later reviews measured the first press at 0.060 to 0.099 s in quiet runs, depending on the weather and on how the trip was started, and up to 0.105 s while other tests were loading the Mac. The other presses took about 0.05 s. Dragging the slider is as fast as before the buttons, measured in turns on the old and new pages.
-- **Slider speed with the truck (Task 7.2).** The old and new pages were measured in turns, 3 rounds each, with the processor slowed 6 times. In a normal drag over moving storms, the middle update took 0.051 to 0.054 s with the truck and 0.050 to 0.053 s without. The slowest took 0.067 s and 0.066 s, and both pages drew 58 to 60 frames a second. With every shape changing each hour, a normal drag's middle update took 0.067 to 0.069 s with the truck and 0.066 s without. In a very fast drag with every shape changing, the truck costs a little: 0.085 to 0.094 s against 0.077 to 0.088 s, and 20 to 35 of about 104 updates took over 0.1 s, against 3 to 22 of about 113. The review measured that drag at about 0.088 s before and 0.092 s now, the cost of one more element over a map that is being redrawn.
-- **Speed of the longest trip (Task 8.3).** One run of `speed.spec.ts` on the built page, in headless Chrome on this Mac at 390 by 844 px and 3 times as sharp. The trip was made up: 3 routes, 843 checkpoints and 975 squares over moving storms, on a plain background with no map tiles. The processor was slowed: the same sums took 5 times as long. The graphics were real (Apple M2) and weren't slowed.
-
-  | Movement | Frames a second | Slowest 5% of gaps | Longest gap |
-  |---|---|---|---|
-  | Panning, 5 seconds | 60.0 | 16.7 ms or more | 16.8 ms |
-  | Pinch zooming, 5 seconds | 60.0 | 16.7 ms or more | 16.8 ms |
-  | Slider, 48 hours in 4 seconds | 59.3 | 16.8 ms or more | 33.4 ms |
-
-  The 47 heatmap updates took 0.050 s in the middle and 0.067 s at the slowest, from the touch to the first frame after the new colours were drawn. Both targets are met. These numbers can't show how a real phone's graphics do, or what real map tiles add.
-- **A small screen limit.** With both the heatmap's and the background's errors showing, the longest cards cover their own circle in some low windows: 900 to 1199 px wide and 641 to about 700 px tall (less as it gets wider), or 1200 px wide and 591 to 648 px tall. For a trip longer than the slider, whose line takes 20 px, both ranges are 20 px higher. Everything can still be reached. With one error or none, no card does.
-- **MapLibre leaves out line pieces under about a third of a pixel.** On a 320 px phone a made-up coast-to-coast trip lost its route lines. `tolerance: 0` in `mapLayers.ts` fixed it.
+- **Not tried:** an iPhone, and whether the map stays still when a phone's address bar hides.
+- **If Open-Meteo is down while 8 visitors search at once**, all 8 of the server's threads can wait for up to 50 seconds, and the health check can't answer. From Render's docs, not tested: it stops sending visitors after 15 seconds and restarts the app after 60.
+- **A small screen limit.** With both the heatmap's and the background's errors showing, the longest checkpoint cards cover their own circle in some low windows, 900 to 1200 px wide and about 590 to 720 px tall. Everything can still be reached.

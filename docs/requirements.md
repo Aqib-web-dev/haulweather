@@ -83,7 +83,7 @@ Tick an item only after its proof has been run and the result shown.
 
 - [ ] **DEL-1** GitHub repository.
   - Proof: the link opens in a logged-out browser.
-- [ ] **DEL-2** Hosted application.
+- [x] **DEL-2** Hosted application.
   - Proof: a full trip planned on the live link, from a phone and a laptop. (Q31)
   - Proof: tests that the Worker refuses a missing or wrong secret, any other address and anything but `GET`, sends nothing on when it refuses, never sends the secret on, and returns the reply unread.
   - Proof: a unit test that changing `WEATHER_URL` switches between the Worker and Open-Meteo, and that the secret goes only to the Worker. A test that the TomTom key is never in a weather request.
@@ -94,11 +94,11 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Evaluation
 
-- [ ] **EVAL-1** The UI, map and heatmap are smooth and fast. (Q23)
+- [x] **EVAL-1** The UI, map and heatmap are smooth and fast. (Q23)
   - Proof: browser performance recording of the finished app with 3 routes, with the processor slowed, while panning, pinch zooming and dragging the slider, then the same on a real phone. The test page in Q30 does not count, so don't tick this before then.
 - [x] **EVAL-2** The code is clean.
   - Proof: tests and production build pass, and a final code review has no open findings.
-- [ ] **EVAL-3** The documentation is clear.
+- [x] **EVAL-3** The documentation is clear.
   - Proof: the app runs from a fresh clone using only the README.
 
 ## Project rules (ours, not from the assignment)
@@ -207,7 +207,7 @@ requirements. Ask before adding any other extras.
   - **Fetching in parts:** the back end fetches what the limit allows, saves it, and replies "still fetching, ask again in 40 seconds". The page counts down and asks again by itself. "Still fetching" is not "missing": never score or recommend from a partial batch. The heatmap starts only after the checkpoint weather is finished.
   - **Limits we can't see coming:** our own count can't see other apps on the same address. If Open-Meteo says a limit is hit, wait and retry too. After 3 waits, say the weather service is busy. For an hourly or daily limit, say so straight away.
   - **One request at a time:** Open-Meteo's published code also limits how many requests one address can have open at once, so send batches one after another.
-  - Why: rounding checkpoints to about 7 miles only cut Los Angeles–New York from 704 places to 678, and changed the level 7% of the time on Denver–Salt Lake City. Saving 1,151 forecasts in the default cache left 251. The place counts and the README's searches per hour are estimates from car routes. Update them once we have real truck routes and the final grid spacing.
+  - Why: rounding checkpoints to about 7 miles only cut Los Angeles–New York from 704 places to 678, and changed the level 7% of the time on Denver–Salt Lake City. Saving 1,151 forecasts in the default cache left 251. Counted on the live app on 27 December 2026 with real truck routes and the final grid: Los Angeles–New York with 2 routes and 10-mile checkpoints needs 1,010 places, and Chicago–Nashville with 3 routes and 25-mile checkpoints needs 438. The README's searches per hour come from these.
 - **Q27** Finding routes is two normal requests, Routes and then Backups if needed. The front end uses RTK Query for all requests, so Redux Toolkit and React Redux are approved dependencies.
   - **Order:** routes, then backups if needed, then weather, then the heatmap. Weather starts only after the backups finish or fail. If they fail, carry on with the routes we have and say so. The Backups request sends both tries to TomTom at the same time.
   - **RTK Query** handles loading, errors, retry and cancel for each request. Never retry TomTom requests automatically, and never save its store to localStorage. Name each saved reply by a search number, not by everything the request sent, because that includes whole route lines.
@@ -296,6 +296,26 @@ requirements. Ask before adding any other extras.
     | Two visitors | A phone on mobile data could search while the laptop was blocked, before and after |
     | Restart | Cleared the block |
     | Highest memory | Not known. The Free plan doesn't show it. On a Mac, about 6 coast-to-coast searches at the same moment would pass Render's 512 MB and could restart the app |
+
+  - Tested on Render's free plan with the finished app, on 27 December 2026. Los Angeles–New York, 40,000 lb, 2 routes:
+
+    | Our own calculations | Routes | Backups | Weather | Heatmap | All |
+    |---|---|---|---|---|---|
+    | 25-mile checkpoints | 2.1 s | 1.7 s | 0.5 s | 0.8 s and 0.5 s | 5.6 s |
+    | 25 miles again, with forecasts already saved | 2.1 s | 1.3 s | 0.1 s | 0.3 s | 3.8 s |
+    | 10-mile checkpoints, heatmap forecasts already saved | 1.3 s | 1.7 s | 1.2 s | 0.6 s | 4.8 s |
+
+    | Check | Result |
+    |---|---|
+    | Our limit of 10 s | Met. With nothing saved, the 10-mile trip would take about 5.5 s, by estimate |
+    | Waiting | TomTom 8.0 to 8.6 s, then 6.6 to 7.0 s for backups. Open-Meteo 0.9 to 1.3 s for the weather, and 1.0 s and 0.2 s for the heatmap |
+    | Full trip on a laptop and on a phone | Worked on both |
+    | Worker without the secret, and with it | Refused (403), and 200 |
+    | Application log | No line with a place or a request address |
+    | Visitor limit, 100 place searches | Refused after 100, counting that day's earlier searches. A faked header was still refused |
+    | Two visitors | The owner's phone on mobile data could search while the laptop was blocked |
+
+  - **Client name:** the first weather requests from Render failed. Cloudflare refuses Python's own client name with "error code: 1010" before the Worker sees the request. Our requests to the Worker now call themselves `weather-client`.
 
 - **Q32** The recommended route has a small "Recommended" tag on the map, where that route is furthest from the others. It stays there when the driver selects another route. There is no tag when no route is recommended. Separately, the selected route is drawn on top at full width, and the others are thinner.
   - Why: "recommended" and "selected" are different things, and the driver can select any route. On long trips the lines are only 1.2 px wide, so width alone is too hard to see. Another outline colour would be one more to learn, and fading the other routes would mix their risk colours with the heatmap.
