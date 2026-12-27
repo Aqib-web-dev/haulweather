@@ -25,11 +25,11 @@ type Props = {
   isPlanning?: boolean
 }
 
-// Null if the text is not a whole number of pounds that a truck can carry.
+// Null if the text is not a whole number of pounds that a truck can carry. "12,000" is fine.
 function readLoad(text: string): number | null {
   const trimmed = text.trim()
-  if (!/^\d+$/.test(trimmed)) return null
-  const pounds = Number(trimmed)
+  if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(trimmed)) return null
+  const pounds = Number(trimmed.replaceAll(',', ''))
   return pounds <= MAXIMUM_LOAD_LB ? pounds : null
 }
 

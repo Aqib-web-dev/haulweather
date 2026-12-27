@@ -163,7 +163,18 @@ test('counts each search, and sends the chosen checkpoint interval', async () =>
   expect(store.getState().trip.trip?.interval_miles).toBe(50)
 })
 
-test.each(['-1', '50001', '12.5', '1e3', '12,000', '   '])('refuses a load of %j', async (text) => {
+test.each([
+  '-1',
+  '50001',
+  '50,001',
+  '12.5',
+  '1e3',
+  '12,00',
+  '1,2,000',
+  ',500',
+  '12,',
+  '   ',
+])('refuses a load of %j', async (text) => {
   const { store } = renderForm()
   await fillIn()
   change(load(), text)
@@ -177,6 +188,8 @@ test.each(['-1', '50001', '12.5', '1e3', '12,000', '   '])('refuses a load of %j
 test.each([
   ['0', 0],
   ['50000', 50000],
+  ['12,000', 12000],
+  ['50,000', 50000],
 ])('accepts a load of %s', async (text, pounds) => {
   const { store } = renderForm()
   await fillIn()

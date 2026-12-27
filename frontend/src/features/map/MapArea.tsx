@@ -110,7 +110,7 @@ function MapOfOneSearch() {
           message={
             canDraw
               ? errorMessage(mapError, 'Something went wrong on our side')
-              : "Your browser can't draw the map. The routes are listed below."
+              : "Your browser can't draw the map. The routes are still listed on this page."
           }
           onRetry={canDraw ? retryMap : undefined}
         />

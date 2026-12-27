@@ -98,6 +98,11 @@ export const firstView = { color: TILE_COLOR, drawn: ALL_ROUTES, widest: 'route-
 export const expectView = (page: Page, view: Partial<typeof firstView>, moved?: Moved) =>
   expect.poll(() => look(page, moved)).toMatchObject(view)
 
+// With a finger, where `tap` uses the mouse.
+export async function touch(page: Page, place: LongitudeLatitude) {
+  await map(page).tap({ position: placeOnMap(place, (await map(page).boundingBox())!) })
+}
+
 export async function tap(page: Page, place: LongitudeLatitude, off: Partial<Pixel> = {}) {
   const { x, y } = placeOnMap(place, (await map(page).boundingBox())!)
   await map(page).click({ position: { x: x + (off.x ?? 0), y: y + (off.y ?? 0) } })

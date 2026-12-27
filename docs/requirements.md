@@ -158,9 +158,9 @@ requirements. Ask before adding any other extras.
   - Why: gust, rain and snow values cover the hour before their timestamp, and showers are reported separately from rain.
 - **Q16** Use TomTom's own truck travel times along the route, not one average speed for the whole trip. Between two of its times, fill in a straight line by distance along the route points. Then add 10 hours off after every 11 hours of driving. Show both numbers, like "41 h driving + 30 h rest", and say it is an estimate that leaves out shorter breaks. Rank by total time, but use driving time for the limits in Q8. Keep the place and start time of each rest, because the truck marker stays there (Q22).
   - Why: without rest, long trips would use weather from up to 30 hours too early. In a test with car speeds on Los Angeles–New York, one average speed was up to 56 minutes off, and about half the checkpoints used the wrong forecast hour. TomTom's times can be up to 69.5 miles apart, and its docs say to fill the gaps this way.
-- **Q17** Departure and the slider use the origin's local time. Each ETA uses the checkpoint's local time, with the zone shown. Show hours after departure on both. Past departures are not allowed, but one within the last hour is treated as now.
-  - Why: the two can be in different time zones, and a slow form should not be rejected.
-- **Q18** Load weight is the cargo alone, from 0 to 50,000 lb.
+- **Q17** Departure and the slider use the origin's local time. Each ETA uses the checkpoint's local time, with the day and the zone shown, like "Tue 12:24 AM CST". Show hours after departure on both. Past departures are not allowed, but one within the last hour is treated as now.
+  - Why: the two can be in different time zones, a trip can last several days, and a slow form should not be rejected.
+- **Q18** Load weight is the cargo alone, from 0 to 50,000 lb. A comma is fine, like "12,000".
   - Why: an empty truck and trailer already weigh over 30,000 lb, so total weight would always trigger that load rule.
 - **Q19** Every route uses one standard truck: 13'6" high, 8'6" wide, 70 ft long and 80,000 lb. Trips start and end in the lower 48 states or Washington DC. Every request, including the backups, asks TomTom to avoid border crossings and to list the countries on the route. Drop any route with miles in Canada or Mexico, then use the backup rule in Q8 if fewer than 3 are left. If none are left, say there is no truck route that stays in the US.
   - Why: the routes suit a full-size loaded truck, and a domestic trip should not need customs.
@@ -175,7 +175,10 @@ requirements. Ask before adding any other extras.
   - Why: the assignment gives no target, and this one can be measured.
 - **Q24** The back end does all the calculations and the front end only shows the results. The back end calls TomTom and Open-Meteo, and works out checkpoints, arrival times, risk, totals, rounding, the recommendation and its wording, the heatmap levels for every slider hour, and the truck marker's position at each hour. The front end has the form, map, slider, buttons and messages. It does simple form checks, but the back end has the final say.
   - Heatmap: send only the risk level for each point, hour and button, not the wind, rain and snow numbers. Checkpoints do include their numbers, because the driver sees those.
-  - Route lines: do every calculation on the full route, then send the phone a simplified line that stays within 100 m of the full one. One exception: the backup comparison may use the simplified lines (Q27).
+  - Route lines: do every calculation on the full route, then send the phone a simplified line that stays within 100 m of the full one. Two exceptions:
+    - The backup comparison may use the simplified lines (Q27).
+    - The heatmap points in the backups reply may use the simplified lines of the routes already on the page, because the server stores none (Q25). In 60 made-up routes this changed 5 of about 22,000 points.
+  - Unexpected errors: log the kind of error, the file name and the line number. Never log the error's text, which can hold the TomTom key or a place.
   - The TomTom key stays on the server.
   - Why: each rule is written once, in Python, and the phone has nothing to calculate when the slider moves. On Los Angeles–New York with made-up weather, compressed, the heatmap levels were about 43 KB and the numbers would add about 328 KB. The route lines were about 51 KB simplified and 663 KB in full.
   - Main risk: every weather request comes from our server's address, so Open-Meteo's limits are shared by all our users, and maybe by other apps on the same host. Q31 answers the second part with a Cloudflare Worker.
@@ -211,6 +214,8 @@ requirements. Ask before adding any other extras.
   - **Asking again:** use its polling with the wait the server sends. Stop when the weather is complete or has failed.
   - **Steps shown:** Finding truck routes, Looking for another route, Checking the weather. "Comparing routes" is now part of "Checking the weather", because it takes almost no time. "Long trips can take 30 seconds or more" is a timer on the page.
   - **Cancel** stops the page waiting. The server may still finish the TomTom request it has started.
+  - **Failed backups** show a message with no Retry. The driver can press Plan again.
+  - **Editing the form** during a search or after a failure counts at the next Plan. Retry sends the trip as it was planned.
   - Why: on 12 pairs of car routes, comparing simplified lines (about 50 to 200 m tolerance) instead of full ones moved the "20% different" result by at most 0.6 points, and none changed between pass and fail. So we don't need streaming, or a host that passes updates on immediately. In a small test with Redux Toolkit 2.17, polling used the server's wait, stopped when complete and after an error, and cancel reached the request.
 - **Q28** Place search uses TomTom Fuzzy Search with "typeahead" on, business names off and US only. It goes through our back end, so the TomTom key stays on the server. It searches after 3 letters and a short pause in typing. The box hint says "Address, city or ZIP".
   - **Five matches:** ask TomTom for 20, as the test did. Remove the places we don't allow, then the repeats, then show the first 5. Asking for only 5 could leave a short list.
@@ -236,7 +241,8 @@ requirements. Ask before adding any other extras.
   - **Colours**, the same for the heatmap and route line: Low `#75bf87`, Moderate `#fbcc33`, High `#f78902`, Severe `#c01a1e`, No Travel `#4f214c`, Unknown `#74787d`. The legend always shows the words too.
   - **Long trips:** the message is "The heatmap is approximate on long trips. Zoom in for more detail."
   - **Background fails:** if OpenFreeMap's style fails or takes over 10 seconds, use a plain background so the routes and heatmap still show, with "Map background failed" and Retry. Show the same message if only its map tiles fail. Layers can't rely on the background's own layers being there.
-  - **No WebGL2:** MapLibre can't draw at all, so show a message in the map area and keep the summaries.
+  - **No WebGL2:** MapLibre can't draw at all, so the map area says "Your browser can't draw the map. The routes are still listed on this page." and the summaries stay.
+  - **Moving the map:** on phones and other devices where a finger is the main pointer, one finger scrolls the page and two fingers move the map. A tap with one finger still selects a route. Laptops keep plain dragging and wheel zoom. MapLibre's `cooperativeGestures` does this, but it also makes a laptop hold Cmd or Ctrl to zoom, so turn it on only for touch-first devices.
   - **Loading:** load the map code separately, so the form appears without waiting for its 425 KB.
   - **Credits:** "©TomTom" and "Weather data by Open-Meteo.com" sit in our own line under the map, so they stay visible on the plain background too. MapLibre adds OpenFreeMap, OpenMapTiles and OpenStreetMap by itself.
   - Why: place names stay readable above the heatmap. Leaflet is smaller (about 43 KB) but its names are part of the picture, so the heatmap would cover them. A TomTom background would show our key in the browser. See-through colours mixed green and red into orange, a level that wasn't there, and MapLibre's built-in heatmap adds nearby points together, so many Low points could look like High.
@@ -309,6 +315,33 @@ requirements. Ask before adding any other extras.
 - The heatmap must use the checkpoints as weather points too. Otherwise the route line and heatmap can show different levels at the same place and time. With live forecasts about 12 miles apart, the level was different 22% of the time on Denver–Salt Lake City and 8% on Chicago–Nashville. Settled in Q25.
 - Round miles and averages in one place and send those values to the screen. Python and JavaScript round 1.25 differently: 1.2 and 1.3. Settled in Q24: the back end does all the rounding.
 
+## Stop 1 (26 December 2026)
+
+**Real trips, run by the owner on the Mac.** All three worked:
+
+- Dallas to Austin
+- Denver to Salt Lake City
+- Los Angeles to New York. Its two times were not noted.
+
+No other Stop 1 check was run. They are listed under Browser testing in the build plan. The
+Render check is still to come.
+
+**The owner's answers** to the 11 open questions:
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Arrival day | Show it (Q17) |
+| 2 | One finger on the map, on a phone | Scrolls the page. Two fingers move the map. Touch-first devices only (Q30) |
+| 3 | Load with a comma | Accept it (Q18) |
+| 4 | Failed backups | A message with no Retry, as today (Q27) |
+| 5 | Editing the form during a search | Counts at the next Plan, as today (Q27) |
+| 6 | Map can't be drawn | New message (Q30) |
+| 7 | No other truck road at all | Keep "Other truck routes were too similar, much longer or left the US." |
+| 8 | Stretches where TomTom has no truck routing | Not shown. The README lists it as a known limit |
+| 9 | Unexpected errors in the log | Add the file name and line number, never the error's text (Q24) |
+| 10 | Heatmap points in the backups reply | May use simplified lines (Q24) |
+| 11 | New wording in Tasks 1.3 to 2.8 | Keep it |
+
 ## Open questions
 
-None. The second weather test on Render passed on 26 December 2026 (Q31).
+None.

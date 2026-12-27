@@ -388,7 +388,7 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 
 - `tripSlice` holds `searchNumber` and `trip` for now. `startSearch(trip)` adds 1 to the number.
 - Boxes: From, To, Departure (`datetime-local`, "Local time at the starting place"), Load ("Cargo only, in lb"), Checkpoints every 10, 25 or 50 miles, starting on 25. The button says "Plan".
-- Page checks: every box filled, both places picked from the list, load a whole number from 0 to 50,000. The back end checks everything again.
+- Page checks: every box filled, both places picked from the list, load a whole number from 0 to 50,000, with or without a comma. The back end checks everything again.
 - An error with a `field` shows next to that box. The map area says "Enter a trip to see its routes here."
 
 - [x] Tests first: empty boxes each show how to fix them and nothing is sent. Load −1, 50,001 and 12.5 are refused; 0 and 50,000 are fine. The interval starts on 25. A correct form calls `startSearch` with the exact shape in section 3. A server error for `departure_local` shows by that box, and the other boxes keep their text.
@@ -440,7 +440,7 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - `cover_edges(miles) -> list[float]`: the start, the halfway points and the end.
 - `rest_seconds(driving_seconds) -> int`: 10 hours for each full 11 hours already passed. Exactly 11 hours gives 0.
 - `build_checkpoints(route, interval_miles, depart_at) -> list[Checkpoint]` and `find_rests(route, depart_at) -> list[Rest]`.
-- `hours_text(seconds)` gives "8 h". `arrival_text(checkpoint, depart_at)` gives "5:10 PM CST, 8 h after departure".
+- `hours_text(seconds)` gives "8 h". `arrival_text(checkpoint, depart_at)` gives "Mon 5:10 PM CST, 8 h after departure".
 - Between two TomTom times, fill in by distance along the points. Round coordinates to 4 decimals, so the page sends back the same place it was given. All sums are in UTC.
 
 - [x] Tests first:
@@ -545,7 +545,7 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 - `MapArea` loads `TripMap` with `lazy`, and shows the "Enter a trip" text, "Loading the map…", the messages and the credit line.
 - `TripMap` talks to MapLibre directly and draws what Task 2.7a builds. MapLibre 6 needs `setWorkerUrl` with `import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'`.
 - Tapping a line selects that route. The first route is selected to start with.
-- **Errors:** "Map background failed" with Retry, for a failed style or failed tiles. "Your browser can't draw the map. The routes are listed below." when MapLibre reports no WebGL2.
+- **Errors:** "Map background failed" with Retry, for a failed style or failed tiles. "Your browser can't draw the map. The routes are still listed on this page." when MapLibre reports no WebGL2.
 
 - [x] Browser tests first, with made-up `/api` and OpenFreeMap replies: routes are drawn and in view. With the style blocked, and again with only the tiles blocked, the routes are still drawn, the message shows and Retry brings the background back. Both credits show on both backgrounds. With WebGL2 turned off, the message shows and the rest of the page still works. The form appears before the map code arrives.
 - [x] Run `npm run e2e`, see the new tests fail, write the code, see them pass. Then run `npm run build`.
@@ -595,8 +595,8 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 
 ### Task 3.2: Private repository
 
-- [ ] Search every commit for `.env`, `docs/assignment`, keys, `workers.dev` and `onrender.com` addresses, and the owner's own email. Save the result for the report. The `your-worker.your-name` placeholder is fine. **If it finds anything private, don't push.** Bring it to Stop 1.
-- [ ] If it finds nothing, create a **private** repository under the owner's GitHub account with `gh repo create` and push `main`. The advance yes covers both. Confirm that it says private.
+- [x] Search every commit for `.env`, `docs/assignment`, keys, `workers.dev` and `onrender.com` addresses, and the owner's own email. Save the result for the report. The `your-worker.your-name` placeholder is fine. **If it finds anything private, don't push.** Bring it to Stop 1.
+- [x] If it finds nothing, create a **private** repository under the owner's GitHub account with `gh repo create` and push `main`. The advance yes covers both. Confirm that it says private.
 - [ ] **Stop 1.** Give the owner the report, then "How to check it" from Features 0, 1 and 2, then Task 3.3.
 
 ### Task 3.3: Deploy and check (the owner does this)
@@ -1023,6 +1023,10 @@ Run this in a **fresh session** after Feature 8, on the branch `browser-testing`
 - [ ] Give each case an ID, a requirement ID, steps, the expected result, a type (happy or negative), a cost (real or free) and a result, which starts as "not run".
 - [ ] Cover every requirement that shows on the page, each with happy and negative cases: IN-1 to IN-3, RT-1, WX-1 to WX-3, RISK-1 to RISK-6, REC-1 to REC-4, MAP-1 to MAP-3, HEAT-1, HEAT-2, PROJ-1, PROJ-4, ADD-1 and ADD-2.
 - [ ] Include every "How to check it" step from Features 4 to 7.
+- [ ] Include the Stop 1 checks. The owner ran only three trips there (Dallas to Austin, Denver to Salt Lake City, Los Angeles to New York) and said they worked. Everything else starts as "not run":
+  - An empty form, a load of 60000, a nonsense place, being offline (faked), and Cancel keeping the form's text.
+  - Every other "How to check it" step from Features 0, 1 and 2, such as the place list, a street address, tapping a route, fewer than 3 routes, no truck road, and the first and last arrival times.
+  - The two times for Los Angeles to New York, which were not noted. Django's terminal shows them, so ask the owner.
 - [ ] For RISK and REC cases, work out the answer by hand from the readings and totals shown. A faked weather reply already has its level, so it can't prove a rule. If today's weather has no such level, write "not run" and why. The unit tests cover it.
 - [ ] Share the cases between these real trips, which leaves 4 for retests:
 
@@ -1170,41 +1174,30 @@ Add what was found, and the command that makes it again. Clear it after each sto
 - **To check with a real place search:** TomTom should send two-letter state codes, or places would be missing from the list. Also try a street, because TomTom's own page spells the street setting two ways (`XStr` and `Xstr`).
 - **Place box choices the plan left open:** there is no Retry after the daily limit or a refused text, because asking again can't help. Retry puts the cursor back in the box, which reopens a phone's keyboard. The same text typed again within about a minute is answered from the page's memory.
 - **Place box and screen readers:** "Searching…" and "No match" may be read out twice, because Material UI already announces them and the plan asks for `role="alert"` too. Nobody has tried it with a screen reader.
-- **Load with a comma:** "12,000" is refused, because the plan asks only for a whole number. Ask the owner whether to accept it.
 - **After a failed Plan** the cursor moves to the first box that needs fixing. The plan didn't ask for this. Without it, a second failed Plan is silent for a screen reader.
 - **Clear (×) in the place boxes** is 28 px, under the 44 px the last screenshot step asks of buttons. Decide in Task 8.2.
 - **Build size warning:** Vite warns that the page's script is over 500 kB (594 kB, 190 kB compressed). To see it: `(cd frontend && npm run build)`.
 - **To check on a real iPhone:** the empty Departure box and its date picker. Only Chrome has been tried.
-- **Arrival times name no day:** on a trip of several days, the arrival text gives only the time and the zone, as the design says. Ask the owner whether that is clear enough.
 - **Last two checkpoints close together:** a trip just past a multiple of the interval, such as 100.003 miles, gets one checkpoint at 100 miles and one at the destination. That follows the rule.
-- **Heatmap grid and route lines:** Q24 says to calculate on the full route, and its only exception is comparing backups. The grid in the backups reply also has to use the simplified lines for the routes already on the page, because the server stores none (Q25). In 60 made-up routes this changed 5 of about 22,000 points. Ask the owner to confirm it.
 - **Forecasts for the longest trips:** made-up coast-to-coast trips with 3 routes far apart and 10-mile checkpoints need about 1,530 to 1,700 places. No limit breaks for one trip. But the README's searches per hour and the plan's testing budget assume about 1,150 for Los Angeles–New York. Update them with real routes (Q26).
 - **One more file in Task 2.3:** it also changed `services/routes.py`, to share the point-to-line maths instead of copying it.
 - **To check with a real trip (routes):** TomTom accepts the departure time as we send it. A trip with no truck road gives "no route". Los Angeles–New York finishes within 60 seconds on Render. The map credit is TomTom's own text. If a backup route comes back in two parts, it is read properly. The docs say a circle never splits a route, and one we can't read is refused, never misread.
 - **Stuck requests:** after 60 seconds the driver gets the message, but the request keeps its thread and connection until TomTom finishes or goes silent. It should be rare. Nothing was changed.
 - **Staying in the US:** a route is dropped if TomTom lists any other country for it. A stretch TomTom lists under no country, such as open water, isn't noticed.
-- **Truck roads:** TomTom can mark stretches where truck routing isn't available. The plan doesn't ask for them, so the page doesn't show them. Ask the owner whether that matters.
-- **One backup request fails:** the design says to tell the driver, but the plan's note only said other routes were too similar, much longer or left the US. With fewer than 3 routes, it now says "Couldn't look for another route. Showing the 2 we found.", which is the plan's own wording for failed backups. There is no Retry in this case. Ask the owner to confirm.
-- **No other truck road at all:** if TomTom has no route for either backup, the driver still sees "Other truck routes were too similar, much longer or left the US." Ask the owner whether that is close enough.
-- **New wording in Task 2.5, for the owner to read:** "About the same time as the fastest", "Only 1 distinct route found. …", "Pick a destination from the list", "Pick 10, 25 or 50 miles", "Enter the departure date and time", "Couldn't read that request. Reload the page and try again" and "Plan the trip again to look for other routes". The last two should never show in normal use.
+- **One backup request fails:** the design says to tell the driver, but the plan's note only said other routes were too similar, much longer or left the US. With fewer than 3 routes, it now says "Couldn't look for another route. Showing the 2 we found.", which is the plan's own wording for failed backups. There is no Retry in this case (Q27).
 - **What counts towards 40 trips a day:** every request counts, including one refused for a mistake in the form. The page checks most mistakes first. A trip that needs backups counts as 2.
 - **Safety limits on what the page sends back:** a kept route can be at most 10,000 miles and 14 days of driving, and places must be in the lower 48's range. No real trip comes near these.
 - **Extra time and totals** are rounded separately, so they can differ by 0.1 hours. A tie at half of 0.1 isn't always rounded up. Task 5.1 asks for halves up in `recommendation.py`.
 - **Memory:** on a Mac, with 3 made-up routes of 60,000 points each, one routes request took 0.7 s and peaked at about 184 MB. Four at the same moment peaked at about 420 MB, five at about 500 MB and six at about 560 MB. Render has 512 MB, so about 6 coast-to-coast searches arriving together could restart the app, which also clears the visitor limits. That is unlikely for this app, so nothing was changed. Render hasn't been measured, so Task 3.3 now asks for its memory too.
-- **Unexpected errors in the log:** only the kind of error is written, because an error's text can hold the key or a place. The log won't say where it happened. Adding the file name and line number would be safe. Ask the owner whether they want it.
-- **Failed backups have no Retry:** the documents give Retry for "Couldn't get routes" and only a message for failed backups. The driver can press Plan again. Ask the owner whether that is enough.
-- **Changing a box while planning or after a failure:** the boxes stay open, and changes count at the next Plan. Retry sends the trip as it was planned, so after an edit the results would not match the form. Ask the owner whether that is fine.
 - **For Task 4.4:** the weather needs its own retry. `retry()` in `useTripSearch` would also ask TomTom again for backups that failed.
 - **Cancel and the keyboard:** after Cancel, the cursor's place is lost to a screen reader and nothing is read out. Keyboard users keep their place. Decide in Task 8.2 whether to move to the Plan button.
 - **Width of the routes that aren't selected:** the documents only say thinner. They are 0.8 to 2.5 px, or 1.8 to 4.5 px with the outline. The selected one is 1.2 to 4 px, or 2.5 to 7 px (Q30). Look at them on a real trip.
-- **Scrolling past the map on a phone (ask):** one finger on the map moves the map, not the page. The documents say nothing about it. The map is half the screen high, so there is room to scroll beside it. MapLibre can make one finger scroll the page and two fingers move the map. Which one?
 - **Open-Meteo's credit is a link:** its [licence page](https://open-meteo.com/en/licence) asks for a link next to its data, so "Weather data by Open-Meteo.com" links there. The licence also asks for a link to CC BY 4.0 and a note of any changes. Put both in the README (Task 9.2).
 - **Map background, one missing tile:** if any tile fails, the message and Retry show and the good tiles stay. A tile that isn't found (404) counts as empty, and MapLibre doesn't report failed fonts.
 - **Map while loading:** the routes show at once on a plain background, and the real one is added when it arrives.
 - **Offline:** if the background fails with no connection, it says "Map background failed", not "You're offline".
 - **OpenFreeMap was never contacted in tests.** Its Positron style was read on GitHub only. Look at the real one on a real trip.
 - **Two silent blank maps, fixed in Task 2.7b:** some faulty background styles removed the routes, and graphics lost for good left an empty map. Both now show a message with Retry. One rare gap is left: if a style with faulty terrain arrives while the graphics are lost, the map is black when they return. A new search fixes it.
-- **"The routes are listed below" (ask):** this message shows when the browser can't draw the map. On a wide screen the routes are to its left, not below. Suggested: "Your browser can't draw the map. The routes are still listed on this page."
 - **New words and looks in Task 2.8:** the headings "Routes" and "Checkpoints on Route 1". The checkpoint heading stays at the top while the list scrolls. On a wide screen the map fills the height and stays in view.
 - **Turning the phone or tablet:** the map fits all the routes again, unless the driver has moved it. Then it keeps their view, so a trip end can be out of sight.
 - **Turning was only tested by changing Chrome's window size.** Turn a real phone with a trip on the map. Check too that the map stays still when the address bar hides.

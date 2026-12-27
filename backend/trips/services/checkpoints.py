@@ -144,6 +144,8 @@ def hours_text(seconds: float) -> str:
 
 
 def arrival_text(checkpoint: Checkpoint, depart_at: datetime) -> str:
+    """Such as "Tue 12:24 AM CST, 10.1 h after departure". A long trip takes days."""
     zone = time_zone_at(checkpoint.latitude, checkpoint.longitude)
+    day = f"{checkpoint.arrive_at.astimezone(zone):%a}"
     after_departure = hours_text((checkpoint.arrive_at - depart_at).total_seconds())
-    return f"{clock_text(checkpoint.arrive_at, zone)}, {after_departure} after departure"
+    return f"{day} {clock_text(checkpoint.arrive_at, zone)}, {after_departure} after departure"

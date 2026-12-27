@@ -50,9 +50,13 @@ function clockText(milliseconds: number): string {
   return `${hour % 12 || 12}:${minutes} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
+// Such as ["Mon,", "28", "Dec"].
+const dayParts = (milliseconds: number) =>
+  new Date(milliseconds + CENTRAL_TIME_MS).toUTCString().split(' ')
+
 // Such as "Mon, Dec 28, 2:20 PM CST".
 function dayClockText(milliseconds: number): string {
-  const [weekday, day, month] = new Date(milliseconds + CENTRAL_TIME_MS).toUTCString().split(' ')
+  const [weekday, day, month] = dayParts(milliseconds)
   return `${weekday} ${month} ${Number(day)}, ${clockText(milliseconds)} CST`
 }
 
@@ -103,7 +107,7 @@ function madeUpRoute(number: number): TruckRoute {
       longitude,
       arrive_at: utcText(arriveAt),
       mile_text: `Mile ${milesText(mile)}`,
-      arrival_text: `${clockText(arriveAt)} CST, ${hoursText(seconds)} after departure`,
+      arrival_text: `${dayParts(arriveAt)[0].slice(0, 3)} ${clockText(arriveAt)} CST, ${hoursText(seconds)} after departure`,
       line: [placeAt(from), ...cornersBetween, placeAt(to)],
     }
   })

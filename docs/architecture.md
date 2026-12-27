@@ -142,7 +142,8 @@ in plain words, plus the field name for form errors. The page shows the message.
   waits longer, because a sleeping server takes about a minute to wake.
 - The two backup requests go out together.
 - Nothing from TomTom is saved or logged. The key is part of the web address TomTom needs,
-  so errors are logged without the address.
+  so errors are logged without the address or the error's own text. An unexpected error
+  logs its kind, the file name and the line number.
 - **Credit:** TomTom's terms say to get the text from its Copyrights API. We ask for it with
   each routes request (`/map/2/copyrights/caption.json`) and send it to the page. Until then, or if it fails, the page shows
   "©TomTom", which is what the API returned when we checked.

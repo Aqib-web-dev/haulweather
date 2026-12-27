@@ -295,12 +295,30 @@ class TextTests(SimpleTestCase):
 
         start, *_, end = build_checkpoints(route, 50, DEPART_AT)
 
-        self.assertEqual(arrival_text(start, DEPART_AT), "2:00 PM CST, 0 h after departure")
-        self.assertEqual(arrival_text(end, DEPART_AT), "10:00 PM MST, 9 h after departure")
+        self.assertEqual(arrival_text(start, DEPART_AT), "Mon 2:00 PM CST, 0 h after departure")
+        self.assertEqual(arrival_text(end, DEPART_AT), "Mon 10:00 PM MST, 9 h after departure")
 
     def test_clocks_going_forward_during_the_trip(self):
         depart_at = datetime(2027, 3, 14, 2, 0, tzinfo=UTC)  # 8 PM on 13 March in Dallas
         arrive_at = depart_at + timedelta(hours=10)
         checkpoint = Checkpoint(500, 32.7767, -96.797, 10 * HOUR, arrive_at)
 
-        self.assertEqual(arrival_text(checkpoint, depart_at), "7:00 AM CDT, 10 h after departure")
+        self.assertEqual(
+            arrival_text(checkpoint, depart_at), "Sun 7:00 AM CDT, 10 h after departure"
+        )
+
+    def test_the_day_is_the_one_at_the_checkpoint(self):
+        """1:24 AM on Tuesday in New York is still Monday in Dallas, and Tuesday in UTC."""
+        arrive_at = datetime(2026, 12, 29, 6, 24, tzinfo=UTC)
+        depart_at = arrive_at - timedelta(hours=10)
+        for place, text in [
+            ((40.7128, -74.006), "Tue 1:24 AM EST"),
+            ((32.7767, -96.797), "Tue 12:24 AM CST"),
+            ((39.7392, -104.9903), "Mon 11:24 PM MST"),
+        ]:
+            with self.subTest(text=text):
+                checkpoint = Checkpoint(500, *place, 10 * HOUR, arrive_at)
+
+                self.assertEqual(
+                    arrival_text(checkpoint, depart_at), f"{text}, 10 h after departure"
+                )

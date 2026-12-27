@@ -1,4 +1,5 @@
 import json
+import re
 from concurrent.futures import Future
 from datetime import UTC, datetime
 from threading import Event
@@ -372,11 +373,11 @@ class RoutesReplyTests(RoutesApiCase):
                     }
                     for number, (arrival, text) in enumerate(
                         [
-                            ("20:20", "2:20 PM CST, 0 h after departure"),
-                            ("20:50", "2:50 PM CST, 0.5 h after departure"),
-                            ("21:20", "3:20 PM CST, 1 h after departure"),
-                            ("21:50", "3:50 PM CST, 1.5 h after departure"),
-                            ("22:20", "4:20 PM CST, 2 h after departure"),
+                            ("20:20", "Mon 2:20 PM CST, 0 h after departure"),
+                            ("20:50", "Mon 2:50 PM CST, 0.5 h after departure"),
+                            ("21:20", "Mon 3:20 PM CST, 1 h after departure"),
+                            ("21:50", "Mon 3:50 PM CST, 1.5 h after departure"),
+                            ("22:20", "Mon 4:20 PM CST, 2 h after departure"),
                         ]
                     )
                 ],
@@ -803,8 +804,10 @@ class LimitAndLogTests(RoutesApiCase):
         private = [START_NAME, END_NAME, KEY, "Sample", "private detail", "40", "-100", "-98"]
         for record in logs.records:
             self.assertIsNone(record.exc_info)
+            # A line number could be one of the made-up numbers.
+            message = re.sub(r"\.py:\d+$", ".py", record.getMessage())
             for text in private:
-                self.assertNotIn(text, record.getMessage())
+                self.assertNotIn(text, message)
 
     def crash_everywhere(self):
         """Every place our own code could fail, with something private in the error."""
@@ -901,5 +904,9 @@ class LimitAndLogTests(RoutesApiCase):
                     self.assertEqual(response.status_code, 500)
                     self.assertEqual(response["Content-Type"], "application/json")
                     self.assertEqual(response.json(), SERVER_ERROR)
-                    self.assertIn("RuntimeError", "\n".join(logs.output))
                     self.assert_nothing_private_logged(logs)
+                    # Our own line, not the one inside the library it called.
+                    self.assertRegex(
+                        logs.records[0].getMessage(),
+                        r"^Unexpected error: RuntimeError at views\.py:\d+$",
+                    )

@@ -108,7 +108,10 @@ class PlacesApiTests(ClearCachesMixin, APISimpleTestCase):
                     response.json(),
                     {"code": "server_error", "message": "Something went wrong on our side"},
                 )
-                self.assertIn("RuntimeError", "\n".join(logs.output))
+                self.assertRegex(
+                    logs.records[0].getMessage(),
+                    r"^Unexpected error: RuntimeError at views\.py:\d+$",
+                )
                 self.assert_nothing_private_logged(logs)
 
     def test_other_request_errors_keep_their_status(self):

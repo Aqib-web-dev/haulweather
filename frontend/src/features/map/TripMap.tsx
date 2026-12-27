@@ -84,6 +84,9 @@ export default function TripMap({
       container: containerRef.current!,
       // Always open. The compact one hides OpenStreetMap's credit once the map is moved.
       attributionControl: { compact: false },
+      // On a phone, one finger scrolls the page and two move the map. Not with a mouse, which would
+      // then have to hold Cmd or Ctrl to zoom with the wheel.
+      cooperativeGestures: window.matchMedia('(pointer: coarse)').matches,
       locale: { 'Map.Title': 'Map of the routes' },
     })
     mapRef.current = map

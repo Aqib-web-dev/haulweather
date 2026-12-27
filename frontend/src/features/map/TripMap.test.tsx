@@ -17,7 +17,7 @@ const { maps, MadeUpMap, MadeUpError } = vi.hoisted(() => {
     fits = 0
     fitOptions: unknown
     listeners: Record<string, Listener[]> = {}
-    constructor() {
+    constructor(public options: { cooperativeGestures: boolean }) {
       maps.push(this)
     }
     on(type: string, listener: Listener) {
@@ -75,7 +75,13 @@ const props: TripMapProps = {
   ...news,
 }
 
+// jsdom has no matchMedia.
+let isFingerFirst = false
+const matchMedia = vi.fn(() => ({ matches: isFingerFirst }))
+
 beforeEach(() => {
+  isFingerFirst = false
+  vi.stubGlobal('matchMedia', matchMedia)
   maps.length = 0
   vi.clearAllMocks()
 })
@@ -104,6 +110,16 @@ test('has one map at a time, drawn and in view, and removes it at the end', () =
 
   unmount()
   expect(inUse()).toEqual([])
+})
+
+// The option also makes a laptop hold Cmd or Ctrl to zoom with the wheel.
+test.each([true, false])('asks for two fingers only if a finger is the main pointer: %s', (isFinger) => {
+  isFingerFirst = isFinger
+
+  render(<TripMap {...props} />)
+
+  expect(matchMedia).toHaveBeenCalledWith('(pointer: coarse)')
+  expect(maps[0].options.cooperativeGestures).toBe(isFinger)
 })
 
 test("fits the routes again at each new size, until the driver moves the map", () => {

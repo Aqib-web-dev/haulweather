@@ -26,7 +26,7 @@ better departure time.
 |---|---|
 | Origin and destination | Picked from a list of matches, never a whole state, county or country. In the lower 48 states or Washington DC, and not the same place. |
 | Departure | Origin's local time. From now to 10 days ahead. Up to 1 hour ago counts as now, and anything earlier is rejected. A time skipped when the clocks change is rejected. A time that happens twice means the first one. |
-| Load weight | Cargo only, 0 to 50,000 lb, whole pounds. |
+| Load weight | Cargo only, 0 to 50,000 lb, whole pounds. A comma is fine, like "12,000". |
 | Checkpoint interval | 10, 25 or 50 miles. Starts on 25. |
 
 The place box hint says "Address, city or ZIP". Business names are not searched. The list
@@ -91,8 +91,8 @@ check may use the simplified lines, which stay within 100 m of the full ones.
   both (section 10).
 - Show both parts, like "41 h driving + 30 h rest", and say it is an estimate that
   leaves out shorter breaks.
-- Show each arrival in the checkpoint's local time with the zone, plus hours after
-  departure: "5:10 PM CST, 8 h after departure".
+- Show each arrival in the checkpoint's local time with the day and the zone, plus hours
+  after departure: "Mon 5:10 PM CST, 8 h after departure".
 
 ## 5. Weather (WX-3)
 
@@ -203,13 +203,16 @@ Ruled-out routes are still listed, after the others, fewest No Travel miles firs
   checkpoints. On a wide screen the map sits beside the rest.
 - The map shows every route, with the recommended one clear. It is selected first,
   or the first in the list if none is recommended. Tapping a route selects it.
+- **Moving the map:** on a phone or tablet, one finger scrolls the page and two fingers move
+  the map. One finger alone shows "Use two fingers to move the map". On a laptop, the mouse
+  drags the map and the wheel zooms it.
 - **Recommended tag:** a small "Recommended" tag sits on that route where it is furthest
   from the others, or at its middle if it is the only route. It stays there when another
   route is selected. There is no tag when no route is recommended.
 - **Selected route:** drawn on top of the others at full width. The others are thinner.
 - **On the map, for a checkpoint:** tapping it opens a small card there with its level, cause
-  and arrival time, like "Severe: 40 mph gusts with a 45,000 lb load" and "5:10 PM CST, 8 h
-  after departure".
+  and arrival time, like "Severe: 40 mph gusts with a 45,000 lb load" and "Mon 5:10 PM CST,
+  8 h after departure".
   - A tap within 22 px opens the nearest checkpoint, so it works with a thumb on long trips.
     If two are equally near, the selected route's one opens.
   - If the checkpoint is on another route, that route is selected too.
@@ -299,7 +302,7 @@ Ruled-out routes are still listed, after the others, fewest No Travel miles firs
 | Weather limit still reached after 3 waits, or used up for the hour or day, or the Worker failed | "The weather service is busy", and when to try again if we know. Routes still show, with no recommendation | Retry later |
 | Heatmap failed | Message on the map, results still work | Retry the heatmap |
 | Map background failed or took over 10 seconds | "Map background failed" on a plain background. Routes, heatmap and credits still show | Retry |
-| The browser can't draw the map (no WebGL2) | Message in the map area, summaries still work | Carry on |
+| The browser can't draw the map (no WebGL2) | "Your browser can't draw the map. The routes are still listed on this page." | Carry on |
 | No internet | "You're offline" | Retry once back online |
 | Anything unexpected | "Something went wrong on our side" | Retry |
 

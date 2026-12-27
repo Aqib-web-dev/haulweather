@@ -32,7 +32,7 @@ vi.mock('./mapBackground', async (importOriginal) => ({
 const enterTrip = 'Enter a trip to see its routes here.'
 const loading = 'Loading the map…'
 const backgroundFailed = 'Map background failed'
-const cannotDraw = "Your browser can't draw the map. The routes are listed below."
+const cannotDraw = "Your browser can't draw the map. The routes are still listed on this page."
 
 const ready = { style: madeUpBackground, hasFailed: false }
 const failed = { style: PLAIN_STYLE, hasFailed: true }

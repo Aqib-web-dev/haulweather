@@ -1,7 +1,9 @@
 import logging
 import math
 from dataclasses import asdict
+from pathlib import Path
 from time import perf_counter
+from traceback import walk_tb
 
 from django.core.exceptions import RequestDataTooBig
 from django.utils import timezone
@@ -37,6 +39,8 @@ from trips.services.routes import MOST_ROUTES, backup_circles, choose_backups, s
 from trips.throttles import VisitorLimit
 
 logger = logging.getLogger(__name__)
+
+APP_FOLDER = Path(__file__).parent
 
 
 class TripException(APIException):
@@ -87,6 +91,15 @@ def _form_error(detail: dict | list) -> Response:
     return _error_reply(400, "invalid", detail, **named)
 
 
+def _place_of(error: Exception) -> str:
+    """The last file and line of ours before the error, or the library's if it never got to us."""
+    steps = walk_tb(error.__traceback__)
+    places = [(Path(frame.f_code.co_filename), line) for frame, line in steps]
+    ours = [place for place in places if place[0].is_relative_to(APP_FOLDER)]
+    path, line = (ours or places)[-1]
+    return f"{path.name}:{line}"
+
+
 def handle_error(error, context):
     """Build every error reply. Always returns one, so Django never shows its own error page."""
     if isinstance(error, ValidationError):
@@ -102,8 +115,8 @@ def handle_error(error, context):
         return _error_reply(error.status_code, error.default_code, error.default_detail)
     if isinstance(error, APIException):  # such as a wrong method, which our page never sends
         return exception_handler(error, context)
-    # The type only: an error's text or traceback can hold the TomTom key or a place text.
-    logger.error("Unexpected error: %s", type(error).__name__)
+    # Never the error's text or traceback, which can hold the TomTom key or a place text.
+    logger.error("Unexpected error: %s at %s", type(error).__name__, _place_of(error))
     return _error_reply(500, "server_error", "Something went wrong on our side")
 
 

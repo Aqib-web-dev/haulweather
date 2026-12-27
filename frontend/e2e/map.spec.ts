@@ -22,7 +22,7 @@ import {
 
 const PLAIN_COLOR = '#f2f3f0'
 const backgroundFailed = 'Map background failed'
-const cannotDraw = "Your browser can't draw the map. The routes are listed below."
+const cannotDraw = "Your browser can't draw the map. The routes are still listed on this page."
 const ourSide = 'Something went wrong on our side'
 
 const mapArea = (page: Page) => page.getByRole('region', { name: 'Map', exact: true })
