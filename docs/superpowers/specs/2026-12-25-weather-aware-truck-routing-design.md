@@ -125,7 +125,16 @@ check may use the simplified lines, which stay within 100 m of the full ones.
 4. If any reading is missing, the checkpoint is Unknown, unless a reading we have
    is already No Travel.
 
-Show the cause with the level: "Severe: 40 mph gusts with a 45,000 lb load".
+Show the reason with the level:
+
+- Name every condition that has the worst level, in the order gusts, rain, snow: "Severe:
+  46 mph gusts, 0.60 in/hr rain".
+- Mention the load only when a load rule raised the level: "Severe: 40 mph gusts with a
+  45,000 lb load", but "No Travel: 56 mph gusts" with the same load.
+- Low shows just "Low".
+- Unknown names what is missing: "Unknown: no wind forecast".
+- Gusts have one decimal, with ".0" dropped. Rain and snow have 2 decimals, or 3 when needed,
+  so the number never seems to disagree with the level: "High: 0.499 in/hr rain".
 
 ## 7. From checkpoints to route totals
 
@@ -252,8 +261,9 @@ Ruled-out routes are still listed, after the others, fewest No Travel miles firs
 - **Buttons:** Overall, Wind, Rain and Snow, in one row that fits a phone. It opens
   on Overall. Wind includes the load rules. With wind missing and Low rain, Overall
   and Wind show Unknown and Rain shows Low.
-- Moving the slider or switching buttons makes no network calls. It never changes
-  the route line, checkpoints or recommendation.
+- Moving the slider or switching buttons makes no network calls. The checkpoint circles
+  follow both, as part of the heatmap. The route line, checkpoint card, lists and
+  recommendation never change.
 
 ## 11. Loading states (PROJ-4)
 

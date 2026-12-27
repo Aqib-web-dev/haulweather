@@ -115,7 +115,10 @@ in plain words, plus the field name for form errors. The page shows the message.
   batches never overlap.
 - Before each batch, `open_meteo.py` checks its own count for the last minute, hour and day.
 - Each forecast is saved under its place and the search's start hour, stored compactly.
-- If a request fails, it is tried once more. If that fails too, the reply is "busy".
+- Each try has 20 seconds in total, however slowly the reply arrives. Running out of time is
+  a failure.
+- If a request fails, it is tried once more. If that fails too, the reply is "busy". The lock
+  is always released, so other visitors can carry on.
   Forecasts already fetched stay saved, so Retry only asks for the rest.
 - A forecast that arrives with missing readings makes that checkpoint Unknown, and so does
   a time past the end of the forecast (Q6). Neither offers Retry. The reply says when the
