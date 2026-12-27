@@ -1128,8 +1128,8 @@ A Chrome window may not go as narrow as 375 px, so Playwright covers it, with ma
 ### Task 9.4: Loom (the owner records it)
 
 - [x] I write an outline of about 8 minutes: the problem, a live trip, the routes, one checkpoint's risk by hand, the recommendation, the heatmap and slider, the code layout, and the known limits.
-- [ ] Record it after opening the live link once, so the server is awake. Don't show `.env`, Render's settings or Cloudflare.
-- [ ] **How to check it:** the link opens in a private window and is 5 to 10 minutes long. Add it to the README, ask for a yes, and update both repositories.
+- [x] Record it after opening the live link once, so the server is awake. Don't show `.env`, Render's settings or Cloudflare.
+- [x] **How to check it:** the link opens in a private window and is 5 to 10 minutes long. Add it to the README, ask for a yes, and update both repositories.
 
 - [ ] **Stop:** run the full check one last time, show it, and go through `docs/requirements.md` together. Every item should be ticked with its proof.
 

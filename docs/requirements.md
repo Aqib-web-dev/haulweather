@@ -89,8 +89,8 @@ Tick an item only after its proof has been run and the result shown.
   - Proof: a unit test that changing `WEATHER_URL` switches between the Worker and Open-Meteo, and that the secret goes only to the Worker. A test that the TomTom key is never in a weather request.
   - Proof: tests that when the Worker fails (an error, no answer, or its own daily limit), every request still goes only to the Worker and none to Open-Meteo, and a page test that "The weather service is busy" and Retry show, with the routes still there and no recommendation.
   - Proof: tests that two visitors get separate limits and that a faked `X-Forwarded-For` header can't get around them, then the same check on the live link from a laptop and a phone on mobile data.
-- [ ] **DEL-3** Loom walkthrough of 5–10 minutes.
-  - Proof: the link opens in a logged-out browser and the length is in range.
+- [x] **DEL-3** Loom walkthrough of 5–10 minutes.
+  - Proof: the link opens in a logged-out browser and the length is in range. Checked on 27 December 2026: [the video](https://www.loom.com/share/187515c8051540efbe00f6b522c23ce6) played in a new browser with no login, and it is 6 minutes 42 seconds long.
 
 ## Evaluation
 
@@ -338,6 +338,7 @@ requirements. Ask before adding any other extras.
   - **Never saved:** a place's name, address or coordinates from TomTom, or a route (Q25, Q28). After a refresh the page looks each place up again and picks the same match, which uses 2 lookups.
   - **If the match can't be found again:** the typed text stays and the driver picks from the list.
   - **Routes are not kept.** The driver presses Plan again.
+  - Tried on the live link on 27 December 2026 with Denver and Los Angeles: every box was filled in again within 4 seconds.
 
 ## Notes for the architecture (all settled)
 

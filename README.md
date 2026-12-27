@@ -6,6 +6,8 @@ routes, checks the weather you would meet along each one, and recommends the saf
 **Live app:** https://haulweather.onrender.com. The first visit can take about a minute, because
 the free server sleeps when nobody is using it.
 
+**Video walkthrough (7 minutes):** https://www.loom.com/share/187515c8051540efbe00f6b522c23ce6
+
 ![Three routes from Dallas to Chicago on a map with a weather heatmap. The app recommends the longest one, which avoids 125 No Travel miles.](docs/images/computer.png)
 
 <details>
