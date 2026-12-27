@@ -2,7 +2,7 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import type { Place } from '../../api/tripApi'
 import { useAppDispatch } from '../../app/hooks'
@@ -23,6 +23,7 @@ type Props = {
   // Pass the same object until there is a new reply, or a cleared error comes back.
   serverError?: FormError
   isPlanning?: boolean
+  planButtonRef?: Ref<HTMLButtonElement>
 }
 
 // Null if the text is not a whole number of pounds that a truck can carry. "12,000" is fine.
@@ -50,7 +51,7 @@ function helperText(error: string | undefined, hint?: string) {
   )
 }
 
-export default function TripForm({ serverError, isPlanning }: Props) {
+export default function TripForm({ serverError, isPlanning, planButtonRef }: Props) {
   const dispatch = useAppDispatch()
   const [origin, setOrigin] = useState<Place | null>(null)
   const [destination, setDestination] = useState<Place | null>(null)
@@ -169,7 +170,13 @@ export default function TripForm({ serverError, isPlanning }: Props) {
         ))}
       </TextField>
       {/* Off while planning, which also stops Enter in a box from starting another search. */}
-      <Button type="submit" variant="contained" size="large" disabled={isPlanning}>
+      <Button
+        ref={planButtonRef}
+        type="submit"
+        variant="contained"
+        size="large"
+        disabled={isPlanning}
+      >
         {isPlanning ? 'Planning…' : 'Plan'}
       </Button>
     </Stack>

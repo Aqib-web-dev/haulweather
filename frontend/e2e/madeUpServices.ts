@@ -87,3 +87,8 @@ export async function planTrip(page: Page) {
 
 export const overflowPx = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+// For a person to look at, in the test's own folder under test-results. Playwright empties it on
+// the next run.
+export const takePicture = (page: Page, name: string) =>
+  page.screenshot({ path: base.info().outputPath(`${name}.png`) })

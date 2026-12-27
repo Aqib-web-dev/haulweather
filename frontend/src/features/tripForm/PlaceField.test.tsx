@@ -193,7 +193,7 @@ test('never shows an old failure again while the same text is searched anew', as
   observer.disconnect()
 
   expect(added.join(' ')).not.toContain(searchFailed)
-  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(['Searching…'])
+  expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual(['Searching…'])
   expect(sentTexts()).toEqual(['dall', 'dall'])
 })
 
@@ -242,10 +242,10 @@ test('says "Searching…" until the reply arrives', async () => {
   const input = renderField()
 
   type(input, 'dall')
-  expect(screen.getByRole('alert').textContent).toBe('Searching…')
+  expect(screen.getByRole('status').textContent).toBe('Searching…')
   await wait(5000)
 
-  expect(screen.getByRole('alert').textContent).toBe('Searching…')
+  expect(screen.getByRole('status').textContent).toBe('Searching…')
 })
 
 test('says when nothing matches', async () => {
@@ -254,7 +254,7 @@ test('says when nothing matches', async () => {
 
   await search(input, 'qzxvkj wqpz')
 
-  expect(screen.getByRole('alert').textContent).toBe("No match for 'qzxvkj wqpz'")
+  expect(screen.getByRole('status').textContent).toBe("No match for 'qzxvkj wqpz'")
 })
 
 test('sends a failed search once, and once more on Retry', async () => {
@@ -348,7 +348,7 @@ test('drops the old matches while a newer text is being searched', async () => {
   await search(input, 'chic')
 
   expect(optionTexts()).toEqual([])
-  expect(screen.getByRole('alert').textContent).toBe('Searching…')
+  expect(screen.getByRole('status').textContent).toBe('Searching…')
 })
 
 test('shows nothing when a reply arrives after the text was deleted', async () => {

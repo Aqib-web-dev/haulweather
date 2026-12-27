@@ -103,13 +103,13 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Project rules (ours, not from the assignment)
 
-- [ ] **PROJ-1** Mobile responsive, designed phone first.
+- [x] **PROJ-1** Mobile responsive, designed phone first.
   - Proof: screenshots at 375 px and 1280 px with nothing cut off.
-- [ ] **PROJ-2** Unit tests for all logic, written first.
+- [x] **PROJ-2** Unit tests for all logic, written first.
   - Proof: full test run output.
 - [ ] **PROJ-3** No secrets in the repository.
   - Proof: search of the full git history before publishing.
-- [ ] **PROJ-4** Every wait and every failure gives the user clear feedback: what is happening, what went wrong and what to do next. (Q27)
+- [x] **PROJ-4** Every wait and every failure gives the user clear feedback: what is happening, what went wrong and what to do next. (Q27)
   - Proof: component test of each loading, empty, partial and error state, plus phone screenshots with slow and failing services.
   - Proof: page tests that the weather starts straight away when no backups are needed, that otherwise it waits until the backups finish or fail, that failed backups keep the first routes and say so, and that TomTom requests are never retried automatically.
   - Proof: page tests that missing weather, some or all of it, offers no Retry, and that leaving earlier is suggested only when the trip runs past the forecast.

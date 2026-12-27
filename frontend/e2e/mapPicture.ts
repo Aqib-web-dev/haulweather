@@ -168,3 +168,20 @@ export async function loseAndRestoreGraphics(page: Page) {
     graphics.restoreContext()
   })
 }
+
+// Until everything is drawn: the map has loaded, and half a second changes nothing in its picture.
+export async function waitForMap(page: Page) {
+  await expect(map(page)).toBeVisible()
+  await expect(page.getByText('Loading the map…')).toHaveCount(0)
+  let last = ''
+  await expect
+    .poll(
+      async () => {
+        const before = last
+        last = (await map(page).screenshot()).toString('base64')
+        return last === before
+      },
+      { intervals: [500] },
+    )
+    .toBe(true)
+}

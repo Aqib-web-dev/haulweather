@@ -3,7 +3,7 @@ import Box from '@mui/material/Box'
 import TextField from '@mui/material/TextField'
 import { useEffect, useRef, useState } from 'react'
 import { useLazySearchPlacesQuery, type Place } from '../../api/tripApi'
-import { errorMessage } from '../../common/errorMessage'
+import { canAskAgain, errorMessage } from '../../common/errorMessage'
 import MessageWithRetry from '../../common/MessageWithRetry'
 
 const MINIMUM_LETTERS = 3
@@ -47,9 +47,6 @@ export default function PlaceField({ label, value, onChange, error }: Props) {
   const places = (isPaused && search.currentData?.places) || []
   const isSearching = isSearchable && (!isPaused || search.isFetching)
   const hasFailed = isPaused && search.isError
-  const status = (search.error as { status?: unknown } | undefined)?.status
-  // Asking again can't help with a limit or with text the server refuses.
-  const canRetry = status !== 400 && status !== 429
 
   function retry() {
     searchPlaces(trimmedText)
@@ -82,9 +79,15 @@ export default function PlaceField({ label, value, onChange, error }: Props) {
         filterOptions={(options) => options}
         getOptionKey={(place) => `${place.label} ${place.latitude} ${place.longitude}`}
         loading={isSearching}
-        loadingText={<span role="alert">Searching…</span>}
-        noOptionsText={<span role="alert">No match for '{trimmedText}'</span>}
+        // Material UI has both read out.
+        loadingText="Searching…"
+        noOptionsText={`No match for '${trimmedText}'`}
         forcePopupIcon={false}
+        // Clear is large enough for a thumb, and the text stops before it.
+        sx={{
+          '& .MuiAutocomplete-clearIndicator': { width: 44, height: 44 },
+          '&.MuiAutocomplete-hasClearIcon .MuiOutlinedInput-root': { pr: '55px' },
+        }}
         renderInput={(params) => (
           <TextField
             {...params}
@@ -105,7 +108,7 @@ export default function PlaceField({ label, value, onChange, error }: Props) {
       {hasFailed && (
         <MessageWithRetry
           message={errorMessage(search.error, "Can't search places right now")}
-          onRetry={canRetry ? retry : undefined}
+          onRetry={canAskAgain(search.error) ? retry : undefined}
         />
       )}
     </Box>

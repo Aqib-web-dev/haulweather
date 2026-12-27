@@ -3,6 +3,8 @@ import CssBaseline from '@mui/material/CssBaseline'
 import Stack from '@mui/material/Stack'
 import { ThemeProvider } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
+import { useRef } from 'react'
+import { flushSync } from 'react-dom'
 import MapArea from '../features/map/MapArea'
 import RecommendationCard from '../features/results/RecommendationCard'
 import Results from '../features/results/Results'
@@ -14,6 +16,13 @@ import { theme } from './theme'
 export default function App() {
   const search = useTripSearch()
   const isPlanning = search.step !== 'idle' && search.step !== 'ready'
+  const planButtonRef = useRef<HTMLButtonElement>(null)
+
+  // Cancel goes away, so a driver on a keyboard is taken to Plan. It has to be on again first.
+  function cancel() {
+    flushSync(search.cancel)
+    planButtonRef.current?.focus()
+  }
 
   return (
     <ThemeProvider theme={theme}>
@@ -34,10 +43,14 @@ export default function App() {
           <Typography variant="h5" component="h1">
             haulweather
           </Typography>
-          <TripForm serverError={search.error} isPlanning={isPlanning} />
+          <TripForm
+            serverError={search.error}
+            isPlanning={isPlanning}
+            planButtonRef={planButtonRef}
+          />
           {/* Together, so that the empty card leaves no gap. */}
           <Box>
-            <SearchProgress {...search} />
+            <SearchProgress {...search} cancel={cancel} />
             <RecommendationCard weather={search.weather} />
           </Box>
         </Stack>

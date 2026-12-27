@@ -39,7 +39,11 @@ Anything else still needs a yes: the browser testing commit, any later push, and
 - One review for each feature, not two for each task. Tests that have passed are not run again until the full check.
 - Tasks 8.1 to 8.3 and B.3 are built together, while Task 8.4 reviews the whole app.
 - In Browser testing, only what automated tests can't prove is done by hand: real trips, real weather and how it looks. A case that an automated test proves is recorded as "covered by" that test, not as passed by hand.
-- Browser testing follows Feature 8 without waiting, in the same session.
+- Browser testing uses 4 real trips, not 6. The 20,000 lb trip and Dallas to Austin are dropped. Automated tests prove the load rules, and the recommendation is checked on the other trips.
+- Browser testing doesn't wait for Feature 8. The main session tests real trips by hand in Chrome while a helper builds Feature 8, in the same session. Feature 8's report is still given, but work carries on after it. Any case that a later Feature 8 change could affect is run again.
+- No wide random sweeps, and no repeated speed runs unless a number is close to its limit.
+- Target: browser testing finished in 2 to 3 hours. Launch then takes 30 to 60 minutes, plus the owner's own steps.
+- Not cut: a real proof for every requirement, a failing test before every fix, the full check before every commit, the 10-second limit, and a separate yes for every push and for each commit after Feature 8.
 
 **Between stops**
 
@@ -982,35 +986,35 @@ Keep the test app, the test repository and the Worker secret as they are until T
 
 ### Task 8.1: Every message
 
-**Files:** Create `frontend/e2e/messages.spec.ts`. Modify only what a failing check shows.
+**Files:** Create `frontend/e2e/messages.spec.ts` and `frontend/e2e/cutOff.ts` (moved out of `results.spec.ts`). Modify `frontend/e2e/results.spec.ts`, `madeUpServices.ts` and `mapPicture.ts`, and `PlaceField.tsx` with its test.
 
 Messages were built with their features. This checks that none is missing.
 
-- [ ] Browser test at 375 px, one screenshot each, for all 16 rows of the table in spec section 12, and for every loading state in section 11, with slow and failing made-up replies.
-- [ ] For each: the words match, there is a Retry only where the table has one, it retries only that part, the form keeps its text, and screen readers are told (`role="alert"` or `role="status"`).
-- [ ] For the report: the table with a pass and a screenshot for each row.
+- [x] Browser test at 375 px, one screenshot each, for all 16 rows of the table in spec section 12, and for every loading state in section 11, with slow and failing made-up replies.
+- [x] For each: the words match, there is a Retry only where the table has one, it retries only that part, the form keeps its text, and screen readers are told (`role="alert"` or `role="status"`).
+- [x] For the report: the table with a pass and a screenshot for each row.
 
 ### Task 8.2: Phone and laptop sizes
 
-**Files:** Create `frontend/e2e/sizes.spec.ts`. Modify only what a failing check shows.
+**Files:** Create `frontend/e2e/sizes.spec.ts`. Modify `PlaceField.tsx`, `TripForm.tsx`, and `App.tsx` with its test.
 
-- [ ] Screenshots at 375 and 1280 px before a search, while loading, with results, with a card open and with nothing recommended. Nothing is cut off or covered, there is no sideways scrolling, and buttons are at least 44 px tall.
-- [ ] The whole form works with only a keyboard.
-- [ ] Decide three things found in Run 1: Clear (×) in the place boxes is 28 px, under the 44 px above. After Cancel, a screen reader loses its place, so maybe move to the Plan button. "Searching…" and "No match" may be read out twice.
+- [x] Screenshots at 375 and 1280 px before a search, while loading, with results, with a card open and with nothing recommended. Nothing is cut off or covered, there is no sideways scrolling, and buttons are at least 44 px tall.
+- [x] The whole form works with only a keyboard.
+- [x] Decide three things found in Run 1: Clear (×) in the place boxes is 28 px, under the 44 px above. After Cancel, a screen reader loses its place, so maybe move to the Plan button. "Searching…" and "No match" may be read out twice. **Decided:** Clear is 44 by 44 px. After Cancel, Plan has the focus. Material UI already has both texts read out, so our own `role="alert"` around them is gone.
 
 ### Task 8.3: Speed
 
-**Files:** Create `frontend/e2e/bigTrip.ts` (a made-up trip the size of Los Angeles–New York: 3 routes, 10-mile checkpoints, about 1,000 grid points) and `frontend/e2e/speed.spec.ts`. Modify only what a failing check shows.
+**Files:** Create `frontend/e2e/bigTrip.ts` (a made-up trip the size of Los Angeles–New York: 3 routes, 10-mile checkpoints, about 1,000 grid points) and `frontend/e2e/speed.spec.ts`. Modify `frontend/playwright.config.ts`, so the speed test runs by itself after the others. No app code changed.
 
-- [ ] With the processor slowed 6 times, record 5 seconds each of panning, pinch zooming and dragging the slider. Targets: at least 50 frames a second, and heatmap updates within 0.1 seconds.
-- [ ] Keep the routes on screen and count the shapes drawn, so it can't measure an empty map.
-- [ ] If a target is missed, find the cause before changing anything, and show the numbers before and after.
+- [x] With the processor slowed 6 times, record 5 seconds each of panning, pinch zooming and dragging the slider. Targets: at least 50 frames a second, and heatmap updates within 0.1 seconds.
+- [x] Keep the routes on screen and count the shapes drawn, so it can't measure an empty map.
+- [x] If a target is missed, find the cause before changing anything, and show the numbers before and after.
 - [ ] The owner repeats it on a real phone after the launch deploy (Task 9.1). Tick EVAL-1 only then.
 
 ### Task 8.4: Code review
 
-- [ ] Run a code review of the whole app. Fix every finding. If a fix isn't decided, add it to the open questions. Look for repeated rules, unused code, vague names and wording built on the page instead of the back end.
-- [ ] Check every test in spec section 13 against a real test, and add any that is missing.
+- [x] Run a code review of the whole app. Fix every finding. If a fix isn't decided, add it to the open questions. Look for repeated rules, unused code, vague names and wording built on the page instead of the back end.
+- [x] Check every test in spec section 13 against a real test, and add any that is missing.
 
 ### How to check it (at Stop 2)
 
@@ -1018,13 +1022,13 @@ Messages were built with their features. This checks that none is missing.
 2. Use the app at phone size for a few minutes, on a short trip and a long one.
 3. Look at the speed numbers, and at the timing from Task 4.0: the Mac times, X and the Render estimates.
 
-- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Check messages, sizes and speed`.
+- [x] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Check messages, sizes and speed`.
 
 ---
 
 ## Browser testing
 
-Run this in a **fresh session** after Feature 8, on the branch `browser-testing`. The owner starts Django with BE-RUN. The session starts the page with FE-RUN.
+Start this while Feature 8 is being built, in the same session (changed on 27 December 2026). Fixes and results go on the branch `browser-testing`. The owner starts Django with BE-RUN. The page uses FE-RUN.
 
 **Rules**
 
@@ -1056,13 +1060,11 @@ Run this in a **fresh session** after Feature 8, on the branch `browser-testing`
   - Every other "How to check it" step from Features 0, 1 and 2, such as the place list, a street address, tapping a route, fewer than 3 routes, no truck road, and the first and last arrival times.
   - The two times for Los Angeles to New York, which were not noted. Django's terminal shows them, so ask the owner.
 - [ ] For RISK and REC cases, work out the answer by hand from the readings and totals shown. A faked weather reply already has its level, so it can't prove a rule. If today's weather has no such level, write "not run" and why. The unit tests cover it.
-- [ ] Share the cases between these real trips, which leaves 4 for retests:
+- [ ] Share the cases between these 4 real trips, which leaves 6 for retests:
 
 | Real trip | Used for |
 |---|---|
-| Denver to Salt Lake City, 45,000 lb | Risk, card, heatmap, slider, buttons, marker |
-| The same, 20,000 lb | Load rules |
-| Dallas to Austin | Recommendation and summaries |
+| Denver to Salt Lake City, 45,000 lb | Risk, card, recommendation, summaries, heatmap, slider, buttons, marker |
 | Chicago to Milwaukee | Fewer than 3 routes |
 | A trip with bad weather that day, 45,000 lb | No Travel, High and Severe |
 | Los Angeles to New York, the one long trip | Rests, approximate heatmap, over 48 hours |
@@ -1076,12 +1078,12 @@ Run this in a **fresh session** after Feature 8, on the branch `browser-testing`
 
 ### Task B.3: Phone sizes with Playwright
 
-**Files:** Modify `frontend/e2e/sizes.spec.ts`.
+**Files:** Modify `frontend/e2e/sizes.spec.ts`, with the made-up trips in `frontend/e2e/bigTrip.ts`.
 
 A Chrome window may not go as narrow as 375 px, so Playwright covers it, with made-up replies.
 
 - [ ] Run every 375 px test, and record the results against their cases.
-- [ ] Take 390 px screenshots of made-up trips shaped like Los Angeles–New York and Denver–Salt Lake City, showing the line width and outline. Take them again in the red, green and blue colour-blindness modes, with some Unknown squares.
+- [x] Take 390 px screenshots of made-up trips shaped like Los Angeles–New York and Denver–Salt Lake City, showing the line width and outline. Take them again in the red, green and blue colour-blindness modes, with some Unknown squares.
 
 ### Task B.4: Fix and rerun
 
@@ -1246,5 +1248,14 @@ The notes from Run 1 were cleared after Stop 1. They are in this file at commit 
   Q23's targets are 50 frames a second and 0.1 s. A normal drag over moving storms meets both. The very fast drag has a few updates over 0.1 s: 3 to 13 of about 114 to 162 a run, over both kinds of weather. Another way of measuring, before the thumb was fixed and without waiting for the graphics, gave 0.047 s at most with storms. Weather where every shape changes each hour isn't real. Task 8.3 measures this again.
 - **Button speed (Task 7.1).** Measured like the slider, from the finger leaving the button to the graphics finishing. In 6 runs of 16 presses, half with moving storms and half with every shape changing, the middle press took 0.047 to 0.051 s. The first press was the slowest each time, at 0.076 to 0.086 s. Material UI's ripple had held that first press back to 0.13 to 0.17 s, so it is off for these buttons. Later reviews measured the first press at 0.060 to 0.099 s in quiet runs, depending on the weather and on how the trip was started, and up to 0.105 s while other tests were loading the Mac. The other presses took about 0.05 s. Dragging the slider is as fast as before the buttons, measured in turns on the old and new pages.
 - **Slider speed with the truck (Task 7.2).** The old and new pages were measured in turns, 3 rounds each, with the processor slowed 6 times. In a normal drag over moving storms, the middle update took 0.051 to 0.054 s with the truck and 0.050 to 0.053 s without. The slowest took 0.067 s and 0.066 s, and both pages drew 58 to 60 frames a second. With every shape changing each hour, a normal drag's middle update took 0.067 to 0.069 s with the truck and 0.066 s without. In a very fast drag with every shape changing, the truck costs a little: 0.085 to 0.094 s against 0.077 to 0.088 s, and 20 to 35 of about 104 updates took over 0.1 s, against 3 to 22 of about 113. The review measured that drag at about 0.088 s before and 0.092 s now, the cost of one more element over a map that is being redrawn.
+- **Speed of the longest trip (Task 8.3).** One run of `speed.spec.ts` on the built page, in headless Chrome on this Mac at 390 by 844 px and 3 times as sharp. The trip was made up: 3 routes, 843 checkpoints and 975 squares over moving storms, on a plain background with no map tiles. The processor was slowed: the same sums took 5 times as long. The graphics were real (Apple M2) and weren't slowed.
+
+  | Movement | Frames a second | Slowest 5% of gaps | Longest gap |
+  |---|---|---|---|
+  | Panning, 5 seconds | 60.0 | 16.7 ms or more | 16.8 ms |
+  | Pinch zooming, 5 seconds | 60.0 | 16.7 ms or more | 16.8 ms |
+  | Slider, 48 hours in 4 seconds | 59.3 | 16.8 ms or more | 33.4 ms |
+
+  The 47 heatmap updates took 0.050 s in the middle and 0.067 s at the slowest, from the touch to the first frame after the new colours were drawn. Both targets are met. These numbers can't show how a real phone's graphics do, or what real map tiles add.
 - **A small screen limit.** With both the heatmap's and the background's errors showing, the longest cards cover their own circle in some low windows: 900 to 1199 px wide and 641 to about 700 px tall (less as it gets wider), or 1200 px wide and 591 to 648 px tall. For a trip longer than the slider, whose line takes 20 px, both ranges are 20 px higher. Everything can still be reached. With one error or none, no card does.
 - **MapLibre leaves out line pieces under about a third of a pixel.** On a 320 px phone a made-up coast-to-coast trip lost its route lines. `tolerance: 0` in `mapLayers.ts` fixed it.

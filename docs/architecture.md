@@ -51,11 +51,12 @@ frontend/
     api/                  tripApi.ts (all RTK Query requests)
     common/               only things used by more than one feature
     features/
-      trip/               tripSlice.ts
+      trip/               tripSlice.ts, useTripSearch.ts, SearchProgress.tsx
       tripForm/           TripForm.tsx, PlaceField.tsx
-      map/                TripMap.tsx
+      map/                MapArea.tsx, TripMap.tsx, CheckpointCard.tsx
       heatmap/            HeatmapButtons.tsx, HeatmapSlider.tsx, HeatmapLegend.tsx
-      results/            RecommendationCard.tsx, RouteSummary.tsx, CheckpointList.tsx
+      results/            Results.tsx, RecommendationCard.tsx, RouteSummary.tsx,
+                          CheckpointList.tsx
 docs/browser-test-cases.md  the browser test cases and their results
 worker/                   worker.js, wrangler.toml, worker.test.js
 build.sh                  builds the page and the back end on Render
@@ -115,8 +116,8 @@ in plain words, plus the field name for form errors. The page shows the message.
    - **done**, with levels, summaries and the recommendation;
    - **waiting**, with the seconds to wait and whether Open-Meteo refused us; or
    - **busy**, with when to try again if we know.
-4. On "waiting", the page counts down and asks again. **The page counts the refusals**, and
-   after 3 it stops and shows the busy message. Planned waits on a long trip don't count.
+4. On "waiting", the page counts down and asks again. **The page counts the refusals**: after
+   3 waits, the next refusal shows the busy message. Planned waits on a long trip don't count.
    The server keeps nothing about the search.
 5. When the weather is done, the page asks for the heatmap in the same way.
 

@@ -135,6 +135,7 @@ test('Cancel keeps what the driver typed and turns Plan back on', async () => {
   await planTrip()
 
   click('Cancel')
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Plan' }))
   await wait(100)
 
   expect(typed()).toEqual(filledIn)
