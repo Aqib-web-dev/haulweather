@@ -90,7 +90,7 @@ Tick an item only after its proof has been run and the result shown.
   - Proof: tests that when the Worker fails (an error, no answer, or its own daily limit), every request still goes only to the Worker and none to Open-Meteo, and a page test that "The weather service is busy" and Retry show, with the routes still there and no recommendation.
   - Proof: tests that two visitors get separate limits and that a faked `X-Forwarded-For` header can't get around them, then the same check on the live link from a laptop and a phone on mobile data.
 - [x] **DEL-3** Loom walkthrough of 5–10 minutes.
-  - Proof: the link opens in a logged-out browser and the length is in range. Checked on 27 December 2026: [the video](https://www.loom.com/share/187515c8051540efbe00f6b522c23ce6) played in a new browser with no login, and it is 6 minutes 42 seconds long.
+  - Proof: the link opens in a logged-out browser and the length is in range. Checked on 27 December 2026: [the video](https://www.loom.com/share/187515c8051540efbe00f6b522c23ce6) played in a new browser with no login, and it is 6 minutes 40 seconds long.
 
 ## Evaluation
 
