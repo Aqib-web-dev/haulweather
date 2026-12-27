@@ -3,6 +3,8 @@ import { useMemo } from 'react'
 import {
   tripApi,
   type BackupsReply,
+  type ForecastSearch,
+  type Heatmap,
   type HeatmapGrid,
   type RoutesReply,
   type TruckRoute,
@@ -18,8 +20,9 @@ import {
   type WaitingError,
 } from '../../common/useWaitingQuery'
 import { clearTrip, startSearch, type Trip } from './tripSlice'
+import { askAgain, forget } from './waitingRequests'
 
-const { getRoutes, getBackups, getWeather } = tripApi.endpoints
+const { getRoutes, getBackups, getWeather, getHeatmap } = tripApi.endpoints
 
 export type SearchError = {
   // The box of the form at fault. The form shows these errors.
@@ -35,6 +38,7 @@ export type TripSearch = {
   // route's, or before the weather the first route's. Undefined while there are no routes.
   selectedRouteId?: string
   heatmapGrid?: HeatmapGrid
+  sliderSteps?: RoutesReply['slider_steps']
   extraTimeTexts: Record<string, string>
   routeCountNote: string | null
   credit?: string
@@ -47,17 +51,36 @@ export type TripSearch = {
   weatherWait?: Wait
   weatherError?: WaitingError
 
+  // The same three for the heatmap. It starts once the weather is there, when the step is already
+  // 'ready'. Until one of the three is there, it is loading.
+  heatmap?: Heatmap
+  heatmapWait?: Wait
+  heatmapError?: WaitingError
+
   retry: () => void
   // Asks only for the weather, where `retry` would also ask TomTom again for failed backups.
   retryWeather: () => void
+  retryHeatmap: () => void
   // Stops everything that is running and clears the results.
   cancel: () => void
 }
 
-const allRoutes = (firstReply?: RoutesReply, backupsReply?: BackupsReply) => [
-  ...(firstReply?.routes ?? []),
-  ...(backupsReply?.routes ?? []),
-]
+// What the weather and the heatmap are asked with, once the backups are there or have failed.
+const forecastSearch = (
+  searchNumber: number,
+  trip: Trip,
+  firstReply: RoutesReply,
+  backupsReply?: BackupsReply,
+): ForecastSearch => ({
+  searchNumber,
+  search_hour: firstReply.search_hour,
+  depart_at: firstReply.depart_at,
+  load_lb: trip.load_lb,
+  routes: [...firstReply.routes, ...(backupsReply?.routes ?? [])],
+  grid_points: (backupsReply ?? firstReply).heatmap_grid.points,
+})
+
+const NO_ROUTES: TruckRoute[] = []
 
 // Requests start here and never in useTripSearch. RTK Query's own hooks ask again for a failed
 // reply whenever another part of the page starts using them, and each try can use up a TomTom
@@ -79,38 +102,21 @@ async function askForMissingReplies(dispatch: AppDispatch, getState: () => RootS
     if (!isCurrent()) return
     backupsReply = backups.data
   }
-  const search = {
-    searchNumber,
-    search_hour: firstReply.search_hour,
-    load_lb: trip.load_lb,
-    routes: allRoutes(firstReply, backupsReply),
-  }
+  const search = forecastSearch(searchNumber, trip, firstReply, backupsReply)
+  // The heatmap follows once the weather is done. See getWeather in tripApi.ts.
   void dispatch(getWeather.initiate(search, askAgainAfterWait))
 }
 
-const savedWeatherSearches = (state: RootState) =>
-  tripApi.util.selectCachedArgsForQuery(state, 'getWeather')
-
-// Also stops asking again, and starts the count of refusals from 0.
-function forgetWeather(dispatch: AppDispatch, getState: () => RootState) {
-  for (const search of savedWeatherSearches(getState())) {
-    dispatch(tripApi.util.removeQueryData('getWeather', search))
-  }
-}
-
-function askAgainForWeather(dispatch: AppDispatch, getState: () => RootState) {
-  const searches = savedWeatherSearches(getState())
-  // A fast second click on Retry comes before the page redraws.
-  if (searches.some((search) => getWeather.select(search)(getState()).isLoading)) return
-  dispatch(forgetWeather)
-  for (const search of searches) void dispatch(getWeather.initiate(search, askAgainAfterWait))
+function forgetForecasts(dispatch: AppDispatch) {
+  dispatch(forget('getWeather'))
+  dispatch(forget('getHeatmap'))
 }
 
 // Aborts the running request and removes the replies, which otherwise stay in memory for ever.
 function forgetReplies(dispatch: AppDispatch, getState: () => RootState) {
   const { searchNumber, trip } = getState().trip
   if (!trip) return
-  dispatch(forgetWeather)
+  dispatch(forgetForecasts)
   const firstReply = getRoutes.select({ searchNumber, trip })(getState()).data
   if (firstReply) {
     dispatch(tripApi.util.removeQueryData('getBackups', { searchNumber, trip, firstReply }))
@@ -149,21 +155,27 @@ export function useTripSearch(): TripSearch {
     trip && firstReply?.needs_backups ? { searchNumber, trip, firstReply } : skipToken,
   )
 
-  const routes = useMemo(() => allRoutes(firstReply, backupsReply), [firstReply, backupsReply])
+  const search = useMemo(
+    () => trip && firstReply && forecastSearch(searchNumber, trip, firstReply, backupsReply),
+    [searchNumber, trip, firstReply, backupsReply],
+  )
+  const routes = search?.routes ?? NO_ROUTES
   const error = useMemo(
     () => (trip && haveRoutesFailed ? readError(routesError, trip) : undefined),
     [trip, haveRoutesFailed, routesError],
   )
 
   const areBackupsMissing = firstReply?.needs_backups && !backupsReply && !haveBackupsFailed
+  const finalSearch = search && !areBackupsMissing ? search : skipToken
   const { done: weather, wait: weatherWait, error: weatherError } = useWaitingQuery<Weather>(
-    getWeather.useQueryState(
-      trip && firstReply && !areBackupsMissing
-        ? { searchNumber, search_hour: firstReply.search_hour, load_lb: trip.load_lb, routes }
-        : skipToken,
-    ),
+    getWeather.useQueryState(finalSearch),
     'Something went wrong on our side',
   )
+  const {
+    done: heatmap,
+    wait: heatmapWait,
+    error: heatmapError,
+  } = useWaitingQuery<Heatmap>(getHeatmap.useQueryState(finalSearch), "Couldn't load the heatmap")
 
   function findStep(): TripSearch['step'] {
     if (!trip || haveRoutesFailed) return 'idle'
@@ -180,6 +192,7 @@ export function useTripSearch(): TripSearch {
     // The recommended route, if there is one, is always the first in the order.
     selectedRouteId: selectedRouteId ?? weather?.route_order[0] ?? routes[0]?.id,
     heatmapGrid: latestReply?.heatmap_grid,
+    sliderSteps: firstReply?.slider_steps,
     extraTimeTexts: latestReply?.extra_time_texts ?? {},
     routeCountNote: haveBackupsFailed
       ? `Couldn't look for another route. Showing the ${routes.length} we found.`
@@ -189,11 +202,15 @@ export function useTripSearch(): TripSearch {
     weather,
     weatherWait,
     weatherError,
+    heatmap,
+    heatmapWait,
+    heatmapError,
     retry: () => {
-      dispatch(forgetWeather)
+      dispatch(forgetForecasts)
       void dispatch(askForMissingReplies)
     },
-    retryWeather: () => dispatch(askAgainForWeather),
+    retryWeather: () => dispatch(askAgain('getWeather', getWeather.initiate)),
+    retryHeatmap: () => dispatch(askAgain('getHeatmap', getHeatmap.initiate)),
     cancel: () => {
       dispatch(forgetReplies)
       dispatch(clearTrip())

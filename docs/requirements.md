@@ -390,3 +390,8 @@ Each one has a safe answer in place, so the build carries on. Change any of them
    over the map, so it never hides a route, the legend or an open checkpoint card. At 320 px
    there is no room over the map beside an open card. The other choice is to draw it over the
    map, where it covers part of it (Q35).
+7. **A No Travel stretch of route is hard to see over No Travel squares.** The route's dark
+   outline is close to that dark purple (contrast 1.16, where Severe is 2.39 and the rest are
+   over 3). The level is still right, and the road is easy to see before and after it. For now
+   the outline stays as decided in Q30. The other choice is a thin light edge outside the dark
+   one, for every route.

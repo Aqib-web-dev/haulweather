@@ -23,25 +23,38 @@ from trips.clients.tomtom import (
     fetch_routes,
     search_places,
 )
-from trips.serializers import (
-    PLAN_AGAIN,
-    UNREADABLE,
-    WEATHER_AGAIN,
-    BackupsSerializer,
-    PlaceSearchSerializer,
-    TripSerializer,
-    WeatherSerializer,
+from trips.replies import (
     about_hours_text,
     checkpoint_places,
     grid_reply,
+    heatmap_places,
+    heatmap_reply,
     not_ready_reply,
     route_replies,
     slider_reply,
     time_reply,
     weather_reply,
 )
+from trips.serializers import (
+    PLAN_AGAIN,
+    UNREADABLE,
+    WEATHER_AGAIN,
+    BackupsSerializer,
+    ForecastsSerializer,
+    HeatmapSerializer,
+    PlaceSearchSerializer,
+    TripSerializer,
+    WeatherSerializer,
+)
 from trips.services.recommendation import extra_time_texts, route_count_note
-from trips.services.routes import MOST_ROUTES, backup_circles, choose_backups, stays_in_us
+from trips.services.risk import Forecast
+from trips.services.routes import (
+    MOST_ROUTES,
+    Point,
+    backup_circles,
+    choose_backups,
+    stays_in_us,
+)
 from trips.throttles import VisitorLimit
 
 logger = logging.getLogger(__name__)
@@ -234,23 +247,56 @@ class BackupsView(APIView):
         return Response(reply)
 
 
-class WeatherView(APIView):
+class ForecastsView(APIView):
+    """What the weather and the heatmap share: both give levels once we have every forecast."""
+
     throttle_classes = [VisitorLimit]
-    throttle_scope = "weather"
+    throttle_scope = "weather"  # one count for both
+
+    name: str  # in the log
+    serializer: type[ForecastsSerializer]
+
+    def places(self, sent: dict) -> list[Point]:
+        raise NotImplementedError
+
+    def done_reply(self, sent: dict, forecasts: list[Forecast]) -> dict:
+        """The forecasts are for `places`, in the same order."""
+        raise NotImplementedError
 
     def post(self, request):
         started = perf_counter()
-        search = WeatherSerializer(data=request.data, context={"now": timezone.now()})
+        search = self.serializer(data=request.data, context={"now": timezone.now()})
         if not search.is_valid():
             raise ValidationError(WEATHER_AGAIN)  # not a form, so there is no box to fix
         sent = search.validated_data
-        routes = sent["routes"]
 
         stopwatch = Stopwatch()
-        result = get_forecasts(checkpoint_places(routes), sent["search_hour"], stopwatch)
+        result = get_forecasts(self.places(sent), sent["search_hour"], stopwatch)
         if isinstance(result, Done):
-            reply = weather_reply(routes, result.forecasts, sent["load_lb"])
+            reply = self.done_reply(sent, result.forecasts)
         else:
             reply = not_ready_reply(result)
-        _log_seconds("Weather", "Open-Meteo", perf_counter() - started, stopwatch.seconds)
+        _log_seconds(self.name, "Open-Meteo", perf_counter() - started, stopwatch.seconds)
         return Response(reply)
+
+
+class WeatherView(ForecastsView):
+    name = "Weather"
+    serializer = WeatherSerializer
+
+    def places(self, sent):
+        return checkpoint_places(sent["routes"])
+
+    def done_reply(self, sent, forecasts):
+        return weather_reply(sent["routes"], forecasts, sent["load_lb"])
+
+
+class HeatmapView(ForecastsView):
+    name = "Heatmap"
+    serializer = HeatmapSerializer
+
+    def places(self, sent):
+        return heatmap_places(sent)
+
+    def done_reply(self, sent, forecasts):
+        return heatmap_reply(sent, forecasts)

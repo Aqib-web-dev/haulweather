@@ -48,6 +48,11 @@ class TruckRoute:
     country_codes: set[str]
 
     @cached_property
+    def step_miles(self) -> list[float]:
+        """Miles from each point to the next, for `miles` and the heatmap's grid."""
+        return step_miles(self.points)
+
+    @cached_property
     def miles(self) -> list[float]:
         """Miles from the start at each point. Worked out once, as long routes take a while."""
         return cumulative_miles(self)
@@ -55,20 +60,33 @@ class TruckRoute:
 
 def distance_miles(a: Point, b: Point) -> float:
     """Straight-line distance between two (latitude, longitude) points."""
-    latitude_a, longitude_a, latitude_b, longitude_b = map(radians, (*a, *b))
-    half_chord = (
-        sin((latitude_b - latitude_a) / 2) ** 2
-        + cos(latitude_a) * cos(latitude_b) * sin((longitude_b - longitude_a) / 2) ** 2
-    )
-    return 2 * EARTH_RADIUS_MILES * asin(sqrt(half_chord))
+    return step_miles([a, b])[0]
+
+
+def step_miles(line: list[Point]) -> list[float]:
+    """Straight-line miles from each point to the next. Each point's part is worked out once."""
+    if not line:
+        return []
+    steps = []
+    latitude_a, longitude_a = map(radians, line[0])
+    shrink_a = cos(latitude_a)
+    for latitude, longitude in line[1:]:
+        latitude_b, longitude_b = radians(latitude), radians(longitude)
+        shrink_b = cos(latitude_b)
+        half_chord = (
+            sin((latitude_b - latitude_a) / 2) ** 2
+            + shrink_a * shrink_b * sin((longitude_b - longitude_a) / 2) ** 2
+        )
+        steps.append(2 * EARTH_RADIUS_MILES * asin(sqrt(half_chord)))
+        latitude_a, longitude_a, shrink_a = latitude_b, longitude_b, shrink_b
+    return steps
 
 
 def cumulative_miles(route: TruckRoute) -> list[float]:
     """Miles from the start at each point, scaled so the last is TomTom's length."""
     if not route.points:
         return []
-    steps = (distance_miles(a, b) for a, b in pairwise(route.points))
-    miles = list(accumulate(steps, initial=0.0))
+    miles = list(accumulate(route.step_miles, initial=0.0))
     measured = miles[-1]
     if measured == 0:
         return miles
@@ -111,10 +129,25 @@ def simplify(points: list[Point]) -> list[Point]:
     pieces = [(0, len(points) - 1)]
     while pieces:
         first, last = pieces.pop()
-        start, end = points[first], points[last]
+        start_latitude, start_longitude = points[first]
+        end_latitude, end_longitude = points[last]
+        piece_north = end_latitude - start_latitude
+        piece_longitude = end_longitude - start_longitude
         farthest, farthest_apart = None, limit
+        # The same sums as `squared_degrees_apart`, written out because calling it here for every
+        # point took a quarter of the time. A test checks that the two agree.
         for index in range(first + 1, last):
-            apart = squared_degrees_apart(points[index], start, end, shrinks[index])
+            latitude, longitude = points[index]
+            shrink = shrinks[index]
+            north, east = start_latitude - latitude, (start_longitude - longitude) * shrink
+            piece_east = piece_longitude * shrink
+            squared_length = piece_north * piece_north + piece_east * piece_east
+            if squared_length:
+                along = -(north * piece_north + east * piece_east) / squared_length
+                along = 0 if along < 0 else 1 if along > 1 else along
+                north += along * piece_north
+                east += along * piece_east
+            apart = north * north + east * east
             if apart > farthest_apart:
                 farthest, farthest_apart = index, apart
         if farthest is not None:
@@ -132,7 +165,7 @@ def _part_way(start: Point, end: Point, share: float) -> Point:
 
 def _evenly_spaced(line: list[Point]) -> list[Point]:
     """Points about every 0.25 miles, each in the middle of an equal share of the line."""
-    lengths = [distance_miles(a, b) for a, b in pairwise(line)]
+    lengths = step_miles(line)
     total = sum(lengths)
     if total == 0:
         return line[:1]

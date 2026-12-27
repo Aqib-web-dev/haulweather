@@ -12,7 +12,10 @@ const departureMessage = 'Enter the departure date and time'
 const loadMessage = 'Enter a whole number from 0 to 50,000 lb, like 42000'
 
 const fetchFake = vi.fn(async (request: Request) => {
-  const text = new URL(request.url).searchParams.get('text')!
+  const { pathname, searchParams } = new URL(request.url)
+  // No test here is about the search that the form starts.
+  if (pathname !== '/api/places') return new Promise<Response>(() => {})
+  const text = searchParams.get('text')!
   return new Response(JSON.stringify({ places: [text === 'dall' ? dallas : chicago] }), {
     headers: { 'Content-Type': 'application/json' },
   })

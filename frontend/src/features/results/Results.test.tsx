@@ -24,7 +24,8 @@ afterEach(() => {
 const reply = madeUpRoutesReply(3)
 const weather = madeUpWeatherReply(reply.routes)
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+// Redux Toolkit can hold an update until the next frame, 16 ms away, so 20 ms was sometimes too short.
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)))
 
 async function openResults(weatherReply: unknown) {
   const replies: unknown[] = [reply, weatherReply]

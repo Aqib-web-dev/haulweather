@@ -1,8 +1,11 @@
-from math import cos, radians
+from datetime import UTC, datetime, timedelta
+from itertools import pairwise
+from math import cos, radians, sin
 
 from django.test import SimpleTestCase
 
-from trips.services.heatmap import grid_points
+from trips.services.heatmap import CORRIDOR_MILES, _miles_to_piece, grid_points, level_digits
+from trips.services.risk import Forecast, level_with_load
 from trips.tests.test_routes import line, moved
 
 # A place on both grids, so distances from it can be worked out by hand.
@@ -71,6 +74,35 @@ class GridPointsTest(SimpleTestCase):
                 _, points = grid_points([road])
                 self.assertIn(GRID_PLACE, points)
 
+    def test_a_new_search_for_places_measures_them_at_once(self):
+        # Around the start of the second road, the first has already found every place but a few
+        # far ones, which need no measuring for miles. The last piece brings two new places within
+        # 25 miles. The road ends there, so they must be measured on that piece.
+        first_road = [(36.15, -100.0), (36.15, -98.6)]
+        second_road = [(36.14, -98.9), (36.15, -98.9), (36.3, -98.9)]
+        _, points = grid_points([first_road, second_road])
+        self.assertIn((36.6, -99.0), points)
+        self.assertIn((36.6, -98.8), points)
+
+    def test_skipping_far_places_gives_the_same_points_as_measuring_every_one(self):
+        for miles_apart in (0.5, 4, 12, 40):
+            with self.subTest(miles_apart=miles_apart):
+                steps = [step * miles_apart for step in range(round(160 / miles_apart))]
+                road = line(*((60 * sin(east / 25), east) for east in steps), start=GRID_PLACE)
+                nearby = [
+                    (row / 5, column / 5)
+                    for row in range(34 * 5, 40 * 5)
+                    for column in range(-102 * 5, -95 * 5)
+                ]
+                expected = [
+                    place
+                    for place in nearby
+                    if any(
+                        _miles_to_piece(place, *piece) <= CORRIDOR_MILES for piece in pairwise(road)
+                    )
+                ]
+                self.assertEqual(grid_points([road]), (0.2, expected))
+
     def test_a_line_along_a_grid_row_has_exactly_these_points(self):
         spacing, points = grid_points([east_west(37.0, columns=2)])
         expected = [(36.8, column / 5) for column in range(-551, -547)]
@@ -137,3 +169,80 @@ class GridPointsTest(SimpleTestCase):
     def test_a_line_with_one_point_gives_the_points_around_it(self):
         _, points = grid_points([[GRID_PLACE]])
         self.assertIn(GRID_PLACE, points)
+
+
+MIDNIGHT = datetime(2026, 12, 28, tzinfo=UTC)
+GUSTS_BY_LEVEL = [None, 10, 30, 40, 50, 60]  # Unknown, Low and so on, with no load
+
+
+def gusty(levels, **changes):
+    """A forecast with a gust for each of these levels, from midnight on. The rest is dry."""
+    calm = [0] * len(levels)
+    readings = {
+        "gust_mph": [GUSTS_BY_LEVEL[int(level)] for level in levels],
+        "wind_mph": calm,
+        "rain_in": calm,
+        "showers_in": calm,
+        "snow_in": calm,
+    }
+    return Forecast(MIDNIGHT, **readings | changes)
+
+
+class LevelDigitsTest(SimpleTestCase):
+    def test_hours_0_24_and_48_use_their_own_forecast_hour(self):
+        levels = ["1"] * 72
+        levels[3], levels[27], levels[51] = "2", "3", "4"
+
+        digits = level_digits(gusty(levels), MIDNIGHT.replace(hour=3), 0)
+
+        self.assertEqual(digits, "2" + "1" * 23 + "3" + "1" * 23 + "4")
+
+    def test_leaving_at_2_20_uses_3_00_at_hour_0(self):
+        forecast = gusty("012345" * 12)
+        for hour, minute, first in [(2, 20, 3), (3, 0, 3), (3, 1, 4)]:
+            with self.subTest(hour=hour, minute=minute):
+                digits = level_digits(forecast, MIDNIGHT.replace(hour=hour, minute=minute), 0)
+                self.assertEqual(len(digits), 49)
+                self.assertEqual(digits, ("012345" * 12)[first:][:49])
+
+    def test_the_load_rules_count(self):
+        forecast = gusty("4" * 49)
+        self.assertEqual(level_digits(forecast, MIDNIGHT, 30_000), "4" * 49)
+        self.assertEqual(level_digits(forecast, MIDNIGHT, 30_001), "5" * 49)
+
+    def test_rain_showers_and_snow_count(self):
+        forecast = gusty(
+            "1111", rain_in=[0.06, 0, 0, 0], showers_in=[0.04, 1.2, None, 0], snow_in=[0, 0, 0, 2.5]
+        )
+        self.assertEqual(level_digits(forecast, MIDNIGHT, 0), "2504" + "0" * 45)
+
+    def test_hours_outside_the_forecast_are_unknown(self):
+        forecast = gusty("2" * 60)
+        for hours, expected in [
+            (-49, "0" * 49),
+            (-3, "000" + "2" * 46),
+            (11, "2" * 49),
+            (12, "2" * 48 + "0"),
+            (59, "2" + "0" * 48),
+            (60, "0" * 49),
+        ]:
+            with self.subTest(hours=hours):
+                depart_at = MIDNIGHT + timedelta(hours=hours)
+                self.assertEqual(level_digits(forecast, depart_at, 0), expected)
+
+    def test_every_digit_is_the_level_at_that_moment(self):
+        forecast = gusty(
+            "0123454321" * 6,
+            rain_in=[0, None, 0.2, 0.3, 0.6, 1.2] * 10,
+            snow_in=[0, 0.7, 1.5, None, 2.5, 3.5, 0] * 8 + [0] * 4,
+        )
+        for load_lb in [0, 35_000, 45_000]:
+            for minute in [0, 20]:
+                with self.subTest(load_lb=load_lb, minute=minute):
+                    depart_at = MIDNIGHT.replace(hour=5, minute=minute)
+                    digits = level_digits(forecast, depart_at, load_lb)
+                    moments = [depart_at + timedelta(hours=hour) for hour in range(49)]
+                    levels = [
+                        level_with_load(forecast.readings_at(moment), load_lb) for moment in moments
+                    ]
+                    self.assertEqual(digits, "".join(str(int(level)) for level in levels))

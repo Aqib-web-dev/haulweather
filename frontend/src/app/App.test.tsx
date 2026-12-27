@@ -3,11 +3,13 @@ import { StrictMode } from 'react'
 import { Provider } from 'react-redux'
 import {
   madeUpBackupsReply,
+  madeUpHeatmapReply,
   madeUpRecommendedReply,
   madeUpRoutesReply,
   madeUpTrip,
   madeUpWeatherReply,
 } from '../api/madeUpReplies'
+import { useTripSearch } from '../features/trip/useTripSearch'
 import App from './App'
 import { makeStore } from './store'
 
@@ -17,6 +19,11 @@ vi.mock('../features/map/mapBackground', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/map/mapBackground')>()),
   getMapBackground: () => new Promise(() => {}),
 }))
+// The page, its map area and its results each use it once each time they are drawn.
+vi.mock('../features/trip/useTripSearch', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../features/trip/useTripSearch')>()
+  return { ...original, useTripSearch: vi.fn(original.useTripSearch) }
+})
 
 const { origin, destination } = madeUpTrip
 const enterTrip = 'Enter a trip to see its routes here.'
@@ -39,6 +46,7 @@ beforeEach(() => {
       const { routes } = await request.json()
       return Response.json((await weatherReplies.shift()) ?? madeUpWeatherReply(routes))
     }
+    if (pathname === '/api/heatmap') return Response.json(madeUpHeatmapReply(await request.json()))
     return new Promise<Response>((resolve) => {
       const answer = (body: unknown, status = 200) => {
         resolve(Response.json(body, { status }))
@@ -321,4 +329,52 @@ test('keeps the routes when the weather is busy, and Retry asks only for the wea
   expect(screen.queryByRole('alert')).toBeNull()
   expect(summaries()).toHaveLength(2)
   expect(sent).toHaveLength(2)
+})
+
+test('moving the slider draws nothing else again, and sends nothing', async () => {
+  weatherReplies = [madeUpRecommendedReply()]
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(3))
+  const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Forecast time' })
+  expect(slider.disabled).toBe(false)
+  const fetched = vi.spyOn(globalThis, 'fetch')
+  vi.mocked(useTripSearch).mockClear()
+  const changed: Node[] = []
+  const watcher = new MutationObserver((changes) => changed.push(...changes.map(({ target }) => target)))
+  watcher.observe(document.body, {
+    attributes: true,
+    characterData: true,
+    childList: true,
+    subtree: true,
+  })
+
+  for (const key of ['ArrowRight', 'ArrowRight', 'End']) fireEvent.keyDown(slider, { key })
+  await wait(100)
+
+  screen.getByText('48 h after departure', { ignore: 'li *' })
+  expect(useTripSearch).not.toHaveBeenCalled()
+  const sliderArea = slider.closest('.MuiSlider-root')!.parentElement!
+  expect(changed.length).toBeGreaterThan(0)
+  expect(changed.filter((node) => !sliderArea.contains(node))).toEqual([])
+  expect(fetched).not.toHaveBeenCalled()
+  watcher.disconnect()
+})
+
+test('the slider goes back to the departure after Cancel', async () => {
+  const slider = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Forecast time' })
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(3))
+  fireEvent.keyDown(slider(), { key: 'End' })
+  expect(slider().value).toBe('48')
+
+  click('Plan')
+  await wait(100)
+  click('Cancel')
+  await wait(100)
+  expect(screen.queryByRole('slider')).toBeNull()
+  click('Plan')
+  await wait(100)
+  await sent[2].answer(madeUpRoutesReply(3))
+
+  expect(slider().value).toBe('0')
 })

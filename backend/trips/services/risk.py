@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import IntEnum
-from math import ceil, isfinite, isnan, nan
+from math import ceil, hypot, isfinite, isnan, nan
 
 GUST_LOAD_NO_TRAVEL_LB = 30_000
 GUST_LOAD_SEVERE_LB = 40_000
@@ -49,9 +49,14 @@ class Forecast:
         lengths = set()
         for name in ("gust_mph", "wind_mph", "rain_in", "showers_in", "snow_in"):
             values = getattr(self, name)
-            numbers = array("f", [nan if value is None else value for value in values])
-            # Checked as 4 byte numbers, because 1e300 becomes infinity there.
-            if sum(map(isfinite, numbers)) != len(values) - values.count(None):
+            try:
+                numbers, known = array("f", values), values
+            except TypeError:  # usually a gap
+                numbers = array("f", [nan if value is None else value for value in values])
+                known = [value for value in values if value is not None]
+            # `hypot` is never smaller than its largest number, so it nearly always settles this.
+            # If not, each is checked as a 4 byte number, because 1e300 becomes infinity there.
+            if not hypot(*known) < 1e38 and not all(map(isfinite, array("f", known))):
                 raise ValueError("A reading must be finite")
             object.__setattr__(self, name, numbers)
             lengths.add(len(numbers))
@@ -60,28 +65,51 @@ class Forecast:
 
     def readings_at(self, moment: datetime) -> Readings:
         """The first hour at or after the moment. Outside the forecast, all are missing."""
-        hour = ceil((moment - self.start_at) / timedelta(hours=1))
-        if not 0 <= hour < len(self.gust_mph):
-            return Readings(None, None, None, None)
-        rain_in = _as_sent(self.rain_in[hour])
-        showers_in = _as_sent(self.showers_in[hour])
-        if rain_in is not None and showers_in is not None:
-            rain_in = round(rain_in + showers_in, RAIN_DECIMALS)
-        else:
-            rain_in = None
-        return Readings(
-            _as_sent(self.gust_mph[hour]),
-            _as_sent(self.wind_mph[hour]),
-            rain_in,
-            _as_sent(self.snow_in[hour]),
+        first = self._hour_at(moment)
+        (gust_mph,), (wind_mph,), (snow_in,) = (
+            _as_sent(values, first, 1) for values in (self.gust_mph, self.wind_mph, self.snow_in)
         )
+        (rain_in,) = self._all_rain(first, 1)
+        return Readings(gust_mph, wind_mph, rain_in, snow_in)
+
+    def levels_from(self, moment: datetime, hours: int, load_lb: int) -> list[Level]:
+        """`level_with_load` of `readings_at`, for the moment and every hour after it.
+
+        The heatmap needs 49 hours for each of over a thousand places, so this works through one
+        kind of reading at a time and makes no `Readings`, which takes less than half the time.
+        """
+        first = self._hour_at(moment)
+        wind = [wind_level(gust, load_lb) for gust in _as_sent(self.gust_mph, first, hours)]
+        rain = map(rain_level, self._all_rain(first, hours))
+        snow = map(snow_level, _as_sent(self.snow_in, first, hours))
+        return list(map(overall_level, wind, rain, snow, strict=True))
+
+    def _hour_at(self, moment: datetime) -> int:
+        return ceil((moment - self.start_at) / timedelta(hours=1))
+
+    def _all_rain(self, first: int, count: int) -> list[float | None]:
+        """Rain and showers together, for `count` hours. Missing if either is."""
+        return [
+            None if rain is None or showers is None else round(rain + showers, RAIN_DECIMALS)
+            for rain, showers in zip(
+                _as_sent(self.rain_in, first, count),
+                _as_sent(self.showers_in, first, count),
+                strict=True,
+            )
+        ]
 
     def ends_before(self, moment: datetime) -> bool:
         return moment > self.start_at + timedelta(hours=len(self.gust_mph) - 1)
 
 
-def _as_sent(value: float) -> float | None:
-    return None if isnan(value) else round(value, SAVED_DECIMALS)
+def _as_sent(values: array, first: int, count: int) -> list[float | None]:
+    """The values for `count` hours. A gap, or an hour outside the forecast, is None."""
+    inside = values[max(first, 0) : max(first + count, 0)]
+    before = min(max(-first, 0), count)
+    after = count - before - len(inside)
+    # Most hours have no rain or snow, and 0 needs no rounding.
+    known = [None if isnan(value) else value and round(value, SAVED_DECIMALS) for value in inside]
+    return [None] * before + known + [None] * after
 
 
 def _level_below_no_travel(value: float, moderate: float, high: float, severe: float) -> Level:

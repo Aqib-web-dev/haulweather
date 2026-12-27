@@ -2,12 +2,13 @@ import { render } from '@testing-library/react'
 import type * as MapLibre from 'maplibre-gl'
 import { StrictMode } from 'react'
 import {
+  madeUpHeatmapReply,
   madeUpRecommendedReply,
   madeUpRoutesReply,
   madeUpWeatherReply,
 } from '../../api/madeUpReplies'
 import { PLAIN_STYLE } from './mapBackground'
-import { shapeColors } from './mapLayers'
+import { arrivalColors, colorsAtHour } from './mapLayers'
 import TripMap, { type TripMapProps } from './TripMap'
 
 // Stands in for MapLibre, which can't draw in jsdom. e2e/map.spec.ts tests the real one. This is
@@ -45,9 +46,14 @@ const { maps, tags, MadeUpMap, MadeUpMarker, MadeUpError } = vi.hoisted(() => {
     }
     // By source and id, as MapLibre keeps them.
     colors: Record<string, string[]> = {}
+    colorings = 0
     setFeatureState({ source, id }: { source: string; id: number }, state: { color: string }) {
       if (!this.getSource(source)) throw new Error('Style is not done loading.')
       ;(this.colors[source] ??= [])[id] = state.color
+      this.colorings += 1
+    }
+    getFeatureState({ source, id }: { source: string; id: number }) {
+      return { color: this.colors[source]?.[id] }
     }
     // One degree is 10 pixels, with north at the top.
     project([longitude, latitude]: [number, number]) {
@@ -90,7 +96,7 @@ vi.mock('maplibre-gl', async (importOriginal) => ({
   setWorkerUrl: () => {},
 }))
 
-const { routes } = madeUpRoutesReply(3)
+const { routes, heatmap_grid: heatmapGrid } = madeUpRoutesReply(3)
 const news = {
   onDrawn: vi.fn(),
   onSelectRoute: vi.fn(),
@@ -104,7 +110,8 @@ const props: TripMapProps = {
   routes,
   selectedRouteId: 'route-1',
   intervalMiles: 50,
-  spacingDegrees: 0.2,
+  heatmapGrid,
+  hour: 0,
   background: PLAIN_STYLE,
   ...news,
 }
@@ -310,7 +317,7 @@ describe('when the browser takes the graphics away', () => {
 
 describe('the colours', () => {
   const weather = madeUpWeatherReply(routes)
-  const colors = shapeColors(routes, weather)
+  const colors = arrivalColors(routes, weather)
   const colored = { 'route-lines': colors, 'checkpoint-circles': colors }
 
   test('come with the weather, on each line piece and circle', () => {
@@ -358,6 +365,85 @@ describe('the colours', () => {
       map.fire('style.load', {})
       expect(map.colors).toEqual(colored)
     }
+  })
+})
+
+describe('the colours of the heatmap', () => {
+  const weather = madeUpWeatherReply(routes)
+  const heatmap = madeUpHeatmapReply({
+    grid_points: heatmapGrid.points,
+    checkpoints: routes.flatMap(({ checkpoints }) => checkpoints),
+  })
+  const onArrival = arrivalColors(routes, weather)
+  const coloredAt = (hour: number) => ({
+    'route-lines': onArrival,
+    'heatmap-squares': colorsAtHour(heatmap.grid.overall, hour),
+    'checkpoint-circles': colorsAtHour(heatmap.checkpoints.overall, hour),
+  })
+
+  test('come on the squares and the circles, and leave the lines alone', () => {
+    const { rerender } = render(<TripMap {...props} weather={weather} />)
+    const [map] = maps
+    expect(map.colors).toEqual({ 'route-lines': onArrival, 'checkpoint-circles': onArrival })
+
+    rerender(<TripMap {...props} weather={weather} heatmap={heatmap} />)
+
+    expect(map.colors).toEqual(coloredAt(0))
+    expect(map.colors['checkpoint-circles']).not.toEqual(onArrival)
+    expect([map.styles.length, map.fits]).toEqual([1, 1])
+  })
+
+  test.each([7, 24, 48])('follow the hour, to %i, and nothing else does', (hour) => {
+    const recommended = { ...weather, recommendation: madeUpRecommendedReply().recommendation }
+    const { rerender } = render(<TripMap {...props} weather={recommended} heatmap={heatmap} />)
+    const [map] = maps
+    const [tag] = tags
+    expect(tag).toBeDefined()
+    rerender(<TripMap {...props} weather={recommended} heatmap={heatmap} hour={hour} />)
+    expect(map.colors).toEqual(coloredAt(hour))
+    expect(map.colors['heatmap-squares']).not.toEqual(coloredAt(0)['heatmap-squares'])
+    expect([maps.length, map.styles.length, map.fits]).toEqual([1, 1, 1])
+    expect(tags).toEqual([tag])
+    expect(tags[0]).toBe(tag)
+  })
+
+  test('change only where the level does', () => {
+    const steady = heatmap.grid.overall.map((_digits, index) => (index < 2 ? '12' : '11'))
+    const calm = {
+      ...heatmap,
+      grid: { overall: steady },
+      checkpoints: { overall: heatmap.checkpoints.overall.map(() => '33') },
+    }
+    const { rerender } = render(<TripMap {...props} weather={weather} heatmap={calm} />)
+    const [map] = maps
+    map.colorings = 0
+
+    rerender(<TripMap {...props} weather={weather} heatmap={calm} hour={1} />)
+
+    expect(map.colorings).toBe(2)
+    expect(map.colors['heatmap-squares']).toEqual(colorsAtHour(steady, 1))
+  })
+
+  test('are put back each time MapLibre starts again from nothing', () => {
+    render(<TripMap {...props} weather={weather} heatmap={heatmap} hour={5} />)
+    const [map] = maps
+    for (let time = 0; time < 3; time += 1) {
+      map.colors = {}
+      map.fire('style.load', {})
+      expect(map.colors).toEqual(coloredAt(5))
+    }
+  })
+
+  test('wait for the map when the heatmap is there first', () => {
+    const style = vi.spyOn(MadeUpMap.prototype, 'getSource').mockReturnValue(undefined)
+    render(<TripMap {...props} weather={weather} heatmap={heatmap} />)
+    const [map] = maps
+    expect(map.colors).toEqual({})
+
+    style.mockRestore()
+    map.fire('style.load', {})
+
+    expect(map.colors).toEqual(coloredAt(0))
   })
 })
 

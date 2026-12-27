@@ -2,6 +2,7 @@ import { madeUpTrip } from '../../api/madeUpReplies'
 import {
   clearTrip,
   closeCheckpoint,
+  moveSlider,
   openCheckpoint,
   selectRoute,
   startSearch,
@@ -30,4 +31,21 @@ test.each([
   ['Cancel', clearTrip()],
 ])('%s closes it', (_what, action) => {
   expect(reducer(opened, action).openCheckpoint).toBeNull()
+})
+
+test("the slider's hour stays with its search, and the next one starts at the departure", () => {
+  expect(searching.sliderHour).toBe(0)
+  const moved = reducer(opened, moveSlider(24))
+  // The card shows the risk on arrival, so it stays.
+  expect(moved).toEqual({ ...opened, sliderHour: 24 })
+  expect(reducer(moved, selectRoute('route-1')).sliderHour).toBe(24)
+  expect(reducer(moved, closeCheckpoint()).sliderHour).toBe(24)
+
+  expect(reducer(moved, startSearch(madeUpTrip)).sliderHour).toBe(0)
+  expect(reducer(moved, clearTrip()).sliderHour).toBe(0)
+})
+
+test('a search after Cancel gets a new number, so it never shows the cancelled one', () => {
+  const next = reducer(reducer(searching, clearTrip()), startSearch(madeUpTrip))
+  expect(next.searchNumber).toBe(searching.searchNumber + 1)
 })

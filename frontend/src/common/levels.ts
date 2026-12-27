@@ -11,5 +11,8 @@ export const LEVELS: Record<Level, { word: string; color: string }> = {
   no_travel: { word: 'No Travel', color: '#4f214c' },
 }
 
+// The server's digits, 0 to 5.
+export const LEVEL_OF_DIGIT: Level[] = ['unknown', 'low', 'moderate', 'high', 'severe', 'no_travel']
+
 // Around every route line on the map, and around the selected route's summary.
 export const ROUTE_OUTLINE_COLOR = '#1f2933'

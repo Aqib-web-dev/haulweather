@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { Provider } from 'react-redux'
 import {
   madeUpBackupsReply,
+  madeUpHeatmapReply,
   madeUpMissingReply,
   madeUpRecommendedReply,
   madeUpRoutesReply,
@@ -21,11 +22,14 @@ import type { TripMapProps } from './TripMap'
 const madeUpMap = vi.hoisted(() => ({
   props: undefined as TripMapProps | undefined,
   crash: undefined as Error | undefined,
+  // What each render of the map got.
+  drawn: [] as TripMapProps[],
 }))
 vi.mock('./TripMap', () => ({
   default: (props: TripMapProps) => {
     if (madeUpMap.crash) throw madeUpMap.crash
     madeUpMap.props = props
+    madeUpMap.drawn.push(props)
     return (
       <div data-testid="map">
         <canvas tabIndex={0} />
@@ -53,7 +57,7 @@ let replies: Response[]
 beforeEach(() => {
   answers = []
   replies = []
-  Object.assign(madeUpMap, { props: undefined, crash: undefined })
+  Object.assign(madeUpMap, { props: undefined, crash: undefined, drawn: [] })
   vi.stubGlobal('fetch', async () => replies.shift() ?? new Promise(() => {}))
 })
 
@@ -62,7 +66,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+// Redux Toolkit can hold an update until the next frame, 16 ms away, so 20 ms was sometimes too short.
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)))
 const props = () => madeUpMap.props!
 const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent)
 
@@ -120,7 +125,7 @@ test("draws the planned trip, on the plain background until there is OpenFreeMap
     routes: madeUpRoutesReply(3).routes,
     selectedRouteId: 'route-1',
     intervalMiles: 25,
-    spacingDegrees: 0.2,
+    heatmapGrid: madeUpRoutesReply(3).heatmap_grid,
     background: PLAIN_STYLE,
   })
 
@@ -464,4 +469,223 @@ test('explains the colours once there are some, for as long as there is a map', 
 
   act(() => props().onMapError(new Error('broken')))
   expect(screen.queryByText('Moderate')).toBeNull()
+})
+
+describe('the heatmap', () => {
+  const loadingHeatmap = 'Loading the heatmap…'
+  const failure = "Couldn't load the heatmap"
+  const approximate =
+    'The heatmap is approximate on long trips. Zoom in for more detail.'
+  const trip = madeUpRoutesReply(3)
+  const weather = madeUpWeatherReply(trip.routes)
+  const heatmap = madeUpHeatmapReply({
+    grid_points: trip.heatmap_grid.points,
+    checkpoints: trip.routes.flatMap(({ checkpoints }) => checkpoints),
+  })
+  const longTrip = { ...trip, heatmap_grid: { ...trip.heatmap_grid, is_approximate: true } }
+
+  // Gives a function that sends the heatmap.
+  async function openHeatmap(routesReply = trip, weatherReply = Response.json(weather)) {
+    let send!: (reply: Response) => void
+    const requests = [
+      Response.json(routesReply),
+      weatherReply,
+      new Promise<Response>((resolve) => (send = resolve)),
+    ]
+    vi.stubGlobal('fetch', async () => requests.shift() ?? new Promise(() => {}))
+    await openPage()(null)
+    act(() => props().onDrawn())
+    await answer(ready)
+    return async (reply: unknown, status = 200) => {
+      send(Response.json(reply, { status }))
+      await settle()
+    }
+  }
+
+  test('says it is loading once the weather is there, then goes to the map', async () => {
+    const send = await openHeatmap()
+    screen.getByText(loadingHeatmap)
+    expect(props()).toMatchObject({ weather, hour: 0 })
+    expect(props().heatmap).toBeUndefined()
+
+    await send(heatmap)
+
+    expect(screen.queryByText(loadingHeatmap)).toBeNull()
+    expect(props()).toMatchObject({ weather, heatmap, hour: 0 })
+    expect(screen.queryByText(approximate)).toBeNull()
+    expect(alerts()).toEqual([])
+  })
+
+  test('says nothing about it while the weather is awaited or when that failed', async () => {
+    await openHeatmap(trip, Response.json({}, { status: 500 }))
+    expect(screen.queryByText(loadingHeatmap)).toBeNull()
+    expect(alerts()).toEqual([])
+  })
+
+  test('counts down a wait', async () => {
+    const send = await openHeatmap()
+    await send({ status: 'waiting', wait_seconds: 40, was_refused: false })
+    screen.getByText(/^Getting the rest of the heatmap in (39|40) seconds$/, {
+      selector: '[aria-hidden="true"]',
+    })
+    expect(screen.queryByText(loadingHeatmap)).toBeNull()
+  })
+
+  test('says it is loading during a wait too short to count down', async () => {
+    const send = await openHeatmap()
+    await send({ status: 'waiting', wait_seconds: 2, was_refused: false })
+    screen.getByText(loadingHeatmap)
+  })
+
+  test.each([
+    ['its own message', {}, 500, failure],
+    ["the server's", { message: 'The weather service is down' }, 502, 'The weather service is down'],
+    [
+      'when to try again',
+      { status: 'busy', message: 'The weather service is busy', retry_text: 'Try again tomorrow' },
+      200,
+      'The weather service is busy. Try again tomorrow',
+    ],
+  ])('says it failed with %s, and Retry asks again', async (_what, reply, status, message) => {
+    const send = await openHeatmap()
+    await send(reply, status)
+    expect(alerts()).toEqual([expect.stringContaining(message)])
+    expect(screen.queryByText(loadingHeatmap)).toBeNull()
+    expect(props()).toMatchObject({ weather })
+
+    await pressRetry()
+
+    expect(alerts()).toEqual([])
+    screen.getByText(loadingHeatmap)
+  })
+
+  test('has no Retry when asking again is no use', async () => {
+    const send = await openHeatmap()
+    const message = 'Plan the trip again to see the weather'
+    await send({ code: 'invalid', message }, 400)
+    expect(alerts()).toEqual([message])
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  test('says it is approximate on a long trip, once it is there', async () => {
+    const send = await openHeatmap(longTrip)
+    expect(screen.queryByText(approximate)).toBeNull()
+    await send(heatmap)
+    screen.getByText(approximate)
+  })
+
+  test('says nothing when there is no map to show it on', async () => {
+    const send = await openHeatmap(longTrip)
+    act(() => props().onMapError(Object.assign(new Error(), { name: 'GPUInitializationError' })))
+    expect(screen.queryByText(loadingHeatmap)).toBeNull()
+    await send({}, 500)
+    expect(alerts()).toEqual([cannotDraw])
+  })
+
+  describe('its slider', () => {
+    const slider = () => screen.queryByRole<HTMLInputElement>('slider', { name: 'Forecast time' })
+    const press = (key: string) => fireEvent.keyDown(slider()!, { key })
+    const expectOffAtDeparture = () => {
+      expect(slider()!.disabled).toBe(true)
+      screen.getByText('Mon, Dec 28, 2:20 PM CST')
+      screen.getByText('0 h after departure')
+      screen.getByText('Weather at 2:20 PM')
+      screen.getByText('Risk when you arrive')
+    }
+
+    test('is there with the map, and off until the heatmap is', async () => {
+      const plan = openPage()
+      expect(slider()).toBeNull()
+      await plan()
+      expectOffAtDeparture()
+
+      cleanup()
+      const send = await openHeatmap()
+      expectOffAtDeparture()
+      await send({ status: 'waiting', wait_seconds: 40, was_refused: false })
+      expectOffAtDeparture()
+
+      cleanup()
+      await (await openHeatmap())(heatmap)
+      expect(slider()!.disabled).toBe(false)
+    })
+
+    test('stays off when the heatmap failed, and during its Retry', async () => {
+      const send = await openHeatmap()
+      await send({}, 500)
+      expectOffAtDeparture()
+      await pressRetry()
+      expectOffAtDeparture()
+    })
+
+    test("changes the map's hour, and not the open card, with no request", async () => {
+      await (await openHeatmap())(heatmap)
+      act(() => props().onOpenCheckpoint({ routeId: 'route-1', index: 3 }, { x: 0, y: 0 }))
+      const card = screen.getByRole('group', { name: 'Route 1, Mile 150' })
+      const cardBefore = card.outerHTML
+      const before = props()
+      const fetched = vi.spyOn(globalThis, 'fetch')
+
+      press('ArrowRight')
+      expect(props()).toMatchObject({ hour: 1, heatmap, weather, selectedRouteId: 'route-1' })
+      press('End')
+      expect(props().hour).toBe(48)
+      await settle()
+
+      // The very same things, or the map would draw its routes again.
+      expect(props().routes).toBe(before.routes)
+      expect(props().heatmapGrid).toBe(before.heatmapGrid)
+      expect(props().background).toBe(before.background)
+      expect(card.isConnected).toBe(true)
+      expect(card.outerHTML).toBe(cardBefore)
+      expect(fetched).not.toHaveBeenCalled()
+    })
+
+    test('goes away with a broken map, and keeps its hour for the Retry', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      await (await openHeatmap())(heatmap)
+      press('End')
+      act(() => props().onMapError(new Error('broken')))
+      expect(slider()).toBeNull()
+      expect(screen.queryByText('Risk when you arrive')).toBeNull()
+
+      await pressRetry()
+
+      expect(slider()!.value).toBe('48')
+      expect(props().hour).toBe(48)
+    })
+
+    // Another trip on the same page, which leaves at another time.
+    test("starts at the new trip's departure, and never shows it the old hour", async () => {
+      const requests = [trip, weather, heatmap]
+      vi.stubGlobal('fetch', async () => {
+        const reply = requests.shift()
+        return reply ? Response.json(reply) : new Promise(() => {})
+      })
+      const plan = openPage()
+      await plan(null)
+      press('End')
+      expect(props().hour).toBe(48)
+
+      const laterSteps = trip.slider_steps.map((_step, hour) => ({
+        day_time_text: `later day and time ${hour}`,
+        time_text: `later time ${hour}`,
+      }))
+      const texts = new Set<string>()
+      const watcher = new MutationObserver(() => texts.add(document.body.textContent))
+      watcher.observe(document.body, { childList: true, subtree: true, characterData: true })
+      madeUpMap.drawn = []
+      const laterTrip = { ...trip, slider_steps: laterSteps }
+      requests.push(laterTrip, weather, heatmap)
+      await plan(null)
+      watcher.disconnect()
+
+      screen.getByText('later day and time 0')
+      screen.getByText('Weather at later time 0')
+      expect(slider()!.value).toBe('0')
+      expect(props().heatmap).toEqual(heatmap)
+      expect(new Set(madeUpMap.drawn.map(({ hour }) => hour))).toEqual(new Set([0]))
+      expect([...texts].filter((text) => /later (day and )?time 48/.test(text))).toEqual([])
+    })
+  })
 })

@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import type { Level } from '../common/levels'
-import { countRefusals, type ReplyOrWait } from '../common/useWaitingQuery'
+import { askAgainAfterWait, countRefusals, type ReplyOrWait } from '../common/useWaitingQuery'
 import type { Trip } from '../features/trip/tripSlice'
 
 export type Place = {
@@ -109,14 +109,33 @@ export type Weather = {
   routes: RouteWeather[]
 }
 
+// One text for each place, in the order they were sent. Its 49 digits are the levels at each hour
+// from the departure on.
+type LevelDigits = { overall: string[] }
+export type Heatmap = {
+  status: 'done'
+  grid: LevelDigits
+  checkpoints: LevelDigits
+}
+
 type RoutesSearch = { searchNumber: number; trip: Trip }
 type BackupsSearch = RoutesSearch & { firstReply: RoutesReply }
-type WeatherSearch = {
+// For the weather and then the heatmap, which cover the same routes.
+export type ForecastSearch = {
   searchNumber: number
   search_hour: string
+  depart_at: string
   load_lb: number
   routes: TruckRoute[]
+  grid_points: LongitudeLatitude[]
 }
+
+// Not the whole search, which holds whole route lines.
+const forecastKey = ({ queryArgs: { searchNumber, routes } }: { queryArgs: ForecastSearch }) => ({
+  searchNumber,
+  routeIds: routes.map((route) => route.id),
+})
+const countForecastRefusals = countRefusals('The weather service is busy')
 
 // The whole route. Each piece starts with the point the one before ended on, so that is left out.
 function joinLines(checkpoints: Checkpoint[]): LongitudeLatitude[] {
@@ -160,7 +179,7 @@ export const tripApi = createApi({
       serializeQueryArgs: ({ queryArgs }) => queryArgs.searchNumber,
     }),
     // Start it with askAgainAfterWait, or it stops at the first wait.
-    getWeather: build.query<ReplyOrWait<Weather>, WeatherSearch>({
+    getWeather: build.query<ReplyOrWait<Weather>, ForecastSearch>({
       query: ({ search_hour, load_lb, routes }) => ({
         url: 'weather',
         method: 'POST',
@@ -182,12 +201,36 @@ export const tripApi = createApi({
           })),
         },
       }),
-      // Not the whole request, for the same reason as above.
-      serializeQueryArgs: ({ queryArgs: { searchNumber, routes } }) => ({
-        searchNumber,
-        routeIds: routes.map((route) => route.id),
+      serializeQueryArgs: forecastKey,
+      merge: countForecastRefusals,
+      // Runs once for each request, however many components read it. So the heatmap is asked for
+      // once, and only when all of the weather is there. `initiate` finishes at the first wait.
+      async onQueryStarted(search, { dispatch, queryFulfilled, getCacheEntry }) {
+        await queryFulfilled.catch(() => {}) // failed, or no longer wanted
+        // Undefined once the search is forgotten.
+        const { data: reply, isSuccess } = getCacheEntry()
+        if (!isSuccess || reply?.status !== 'done') return
+        void dispatch(tripApi.endpoints.getHeatmap.initiate(search, askAgainAfterWait))
+      },
+    }),
+    // Started by the weather, above.
+    getHeatmap: build.query<ReplyOrWait<Heatmap>, ForecastSearch>({
+      query: ({ search_hour, load_lb, depart_at, grid_points, routes }) => ({
+        url: 'heatmap',
+        method: 'POST',
+        body: {
+          search_hour,
+          load_lb,
+          depart_at,
+          // As they came. The server looks up its saved forecasts by the exact place.
+          grid_points,
+          checkpoints: routes.flatMap(({ checkpoints }) =>
+            checkpoints.map(({ longitude, latitude }) => [longitude, latitude]),
+          ),
+        },
       }),
-      merge: countRefusals('The weather service is busy'),
+      serializeQueryArgs: forecastKey,
+      merge: countForecastRefusals,
     }),
   }),
 })

@@ -20,6 +20,8 @@ type TripState = {
   selectedRouteId: string | null
   // The one whose card is open. Always the selected route's.
   openCheckpoint: CheckpointPlace | null
+  // Hours after departure, 0 to 48. Only the heatmap follows it.
+  sliderHour: number
 }
 
 const initialState: TripState = {
@@ -27,24 +29,20 @@ const initialState: TripState = {
   trip: null,
   selectedRouteId: null,
   openCheckpoint: null,
+  sliderHour: 0,
 }
 
 export const tripSlice = createSlice({
   name: 'trip',
   initialState,
   reducers: {
-    startSearch(state, action: PayloadAction<Trip>) {
-      state.searchNumber += 1
-      state.trip = action.payload
-      state.selectedRouteId = null
-      state.openCheckpoint = null
-    },
+    startSearch: ({ searchNumber }, action: PayloadAction<Trip>) => ({
+      ...initialState,
+      searchNumber: searchNumber + 1,
+      trip: action.payload,
+    }),
     // The number stays, so the next search never gets a cancelled one's.
-    clearTrip(state) {
-      state.trip = null
-      state.selectedRouteId = null
-      state.openCheckpoint = null
-    },
+    clearTrip: ({ searchNumber }) => ({ ...initialState, searchNumber }),
     selectRoute(state, action: PayloadAction<string>) {
       state.selectedRouteId = action.payload
       state.openCheckpoint = null
@@ -56,8 +54,17 @@ export const tripSlice = createSlice({
     closeCheckpoint(state) {
       state.openCheckpoint = null
     },
+    moveSlider(state, action: PayloadAction<number>) {
+      state.sliderHour = action.payload
+    },
   },
 })
 
-export const { startSearch, clearTrip, selectRoute, openCheckpoint, closeCheckpoint } =
-  tripSlice.actions
+export const {
+  startSearch,
+  clearTrip,
+  selectRoute,
+  openCheckpoint,
+  closeCheckpoint,
+  moveSlider,
+} = tripSlice.actions

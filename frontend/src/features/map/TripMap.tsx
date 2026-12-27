@@ -11,10 +11,16 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useEffectEvent, useRef } from 'react'
-import type { LongitudeLatitude, TruckRoute, Weather } from '../../api/tripApi'
+import type { Heatmap, LongitudeLatitude, TruckRoute, Weather } from '../../api/tripApi'
 import type { CheckpointPlace } from '../trip/tripSlice'
 import { PLAIN_STYLE } from './mapBackground'
-import { buildMapStyle, isOurSource, shapeColors, type TripOnMap } from './mapLayers'
+import {
+  arrivalColors,
+  buildMapStyle,
+  colorsAtHour,
+  isOurSource,
+  type TripOnMap,
+} from './mapLayers'
 import { nearestCheckpoint } from './nearestCheckpoint'
 import { nearestRoute } from './nearestRoute'
 import { recommendedTag } from './recommendedTag'
@@ -28,6 +34,9 @@ export type TripMapProps = TripOnMap & {
   background: StyleSpecification
   // Only once all of it has arrived.
   weather?: Weather
+  heatmap?: Heatmap
+  // How long after the departure the heatmap is for, from 0 to 48.
+  hour: number
   // The map has taken its first style, so the routes show.
   onDrawn: () => void
   onSelectRoute: (routeId: string) => void
@@ -47,7 +56,11 @@ function setColors(map: MapLibreMap, source: string, colors: string[]) {
   // Before the first style and while the graphics are lost there is nothing to colour yet.
   // 'style.load' comes after both.
   if (!map.getSource(source)) return
-  colors.forEach((color, id) => map.setFeatureState({ source, id }, { color }))
+  colors.forEach((color, id) => {
+    // Most places keep their level from one hour to the next, and a change costs far more.
+    const shape = { source, id }
+    if (map.getFeatureState(shape).color !== color) map.setFeatureState(shape, { color })
+  })
 }
 
 function boundsOf(routes: TruckRoute[]) {
@@ -61,6 +74,8 @@ function boundsOf(routes: TruckRoute[]) {
 export default function TripMap({
   background,
   weather,
+  heatmap,
+  hour,
   onDrawn,
   onSelectRoute,
   onOpenCheckpoint,
@@ -70,7 +85,7 @@ export default function TripMap({
   onMapError,
   ...trip
 }: TripMapProps) {
-  const { routes, selectedRouteId, intervalMiles, spacingDegrees } = trip
+  const { routes, selectedRouteId, intervalMiles, heatmapGrid } = trip
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap>(null)
 
@@ -89,11 +104,19 @@ export default function TripMap({
     else onCloseCheckpoint()
   })
 
-  const colorShapes = useEffectEvent((map: MapLibreMap) => {
-    if (!weather) return
-    const colors = shapeColors(routes, weather)
-    setColors(map, 'route-lines', colors)
-    setColors(map, 'checkpoint-circles', colors)
+  // Always the risk on arrival.
+  const colorLines = useEffectEvent((map: MapLibreMap) => {
+    if (weather) setColors(map, 'route-lines', arrivalColors(routes, weather))
+  })
+
+  // The circles are part of the heatmap. Until it is there, they show the risk on arrival too.
+  const colorHeatmap = useEffectEvent((map: MapLibreMap) => {
+    if (heatmap) {
+      setColors(map, 'heatmap-squares', colorsAtHour(heatmap.grid.overall, hour))
+      setColors(map, 'checkpoint-circles', colorsAtHour(heatmap.checkpoints.overall, hour))
+    } else if (weather) {
+      setColors(map, 'checkpoint-circles', arrivalColors(routes, weather))
+    }
   })
 
   const handleError = useEffectEvent((event: ErrorEvent & { sourceId?: string }) => {
@@ -132,7 +155,10 @@ export default function TripMap({
     mapRef.current = map
     map.once('style.load', () => handleFirstStyle())
     // MapLibre forgets the colours whenever it starts again from nothing.
-    map.on('style.load', () => colorShapes(map))
+    map.on('style.load', () => {
+      colorLines(map)
+      colorHeatmap(map)
+    })
     map.on('click', (event) => handleClick(event))
     map.on('error', (event) => handleError(event))
 
@@ -202,12 +228,15 @@ export default function TripMap({
   // MapLibre works out what changed, so one call covers every change.
   useEffect(() => {
     drawTrip(mapRef.current!)
-  }, [background, routes, selectedRouteId, intervalMiles, spacingDegrees])
+  }, [background, routes, selectedRouteId, intervalMiles, heatmapGrid])
 
   // Nothing has to take colours away, as each search has its own map.
   useEffect(() => {
-    colorShapes(mapRef.current!)
+    colorLines(mapRef.current!)
   }, [routes, weather])
+  useEffect(() => {
+    colorHeatmap(mapRef.current!)
+  }, [routes, weather, heatmap, hour])
 
   // It is above the map and not part of it, so it stays when MapLibre starts again from nothing.
   useEffect(() => {

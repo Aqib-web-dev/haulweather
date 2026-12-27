@@ -34,7 +34,7 @@ backend/
   requirements-dev.txt, ruff.toml   Ruff and its settings, kept off Render
   config/                 settings.py, urls.py, wsgi.py
   trips/                  the only Django app
-    apps.py, urls.py, views.py, serializers.py, throttles.py
+    apps.py, urls.py, views.py, serializers.py, replies.py, throttles.py
     clients/              tomtom.py, open_meteo.py (the only files that call outside services),
                           time_limit.py, web_requests.py
     services/             routes.py, checkpoints.py, time_zones.py, risk.py,
@@ -90,7 +90,7 @@ replace just those. The files in `services/` don't use Django, so their tests ar
 | `services/risk.py` | Level from gusts, rain, snow and load. The route line and heatmap both use it |
 | `services/recommendation.py` | Route totals, averages, the recommendation and its wording |
 | `services/heatmap.py` | The grid points, and a level for each point, hour and button |
-| `views.py`, `serializers.py`, `throttles.py` | Check what the page sends, call the files above, build the replies, and apply the visitor limits |
+| `views.py`, `serializers.py`, `replies.py`, `throttles.py` | Check what the page sends, call the files above, build the replies, and apply the visitor limits |
 
 ## 3. Requests
 

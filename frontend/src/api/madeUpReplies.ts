@@ -4,6 +4,7 @@ import type {
   BackupsReply,
   Checkpoint,
   CheckpointWeather,
+  Heatmap,
   HeatmapGrid,
   LongitudeLatitude,
   RoutesReply,
@@ -357,6 +358,24 @@ export function madeUpWeatherReply(routes: { id: string; checkpoints: unknown[] 
       tag_checkpoint_index: null,
     },
     routes: routesWeather(routes, NONE_SAFE),
+  }
+}
+
+// The finished heatmap for these places. The levels take turns from place to place and from hour to
+// hour, and move on by one more each day, so that hours 0, 24 and 48 differ. No checkpoint of the
+// first route starts with its level on arrival.
+export function madeUpHeatmapReply(sent: {
+  grid_points: unknown[]
+  checkpoints: unknown[]
+}): Heatmap {
+  const digits = (first: number) =>
+    Array.from({ length: 49 }, (_, hour) => (first + hour + Math.floor(hour / 24)) % 6).join(
+      '',
+    )
+  return {
+    status: 'done',
+    grid: { overall: sent.grid_points.map((_point, index) => digits(index)) },
+    checkpoints: { overall: sent.checkpoints.map((_point, index) => digits(index + 3)) },
   }
 }
 

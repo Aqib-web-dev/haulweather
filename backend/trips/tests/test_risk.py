@@ -322,14 +322,22 @@ class ReadingsAtTests(SimpleTestCase):
 
     def test_a_reading_that_is_not_finite_once_saved_is_an_error(self):
         names = ("gust_mph", "wind_mph", "rain_in", "showers_in", "snow_in")
-        # Saved in 4 bytes, 1e300 would be infinity, and NaN would look like a gap.
-        for wrong in [math.inf, -math.inf, 1e300, -1e300, math.nan]:
+        # Saved in 4 bytes, 1e300 and 3.5e38 would be infinity, and NaN would look like a gap.
+        for wrong in [math.inf, -math.inf, 1e300, -1e300, 3.5e38, -3.5e38, math.nan]:
             for name in names:
                 for beside in [1, None]:
                     values = {each: [1, 1] for each in names} | {name: [beside, wrong]}
                     with self.subTest(wrong=wrong, name=name, beside=beside):
                         with self.assertRaises(ValueError):
                             Forecast(START, **values)
+
+    def test_the_largest_numbers_that_can_be_saved_are_not_an_error(self):
+        for value in [3e38, -3e38]:
+            for beside in [1, None]:
+                with self.subTest(value=value, beside=beside):
+                    readings = [beside, value, value]
+                    forecast = Forecast(START, readings, readings, readings, readings, readings)
+                    self.assertEqual(len(forecast.gust_mph), 3)
 
     def test_16_days_are_small_to_save(self):
         hours = [math.pi] * 384

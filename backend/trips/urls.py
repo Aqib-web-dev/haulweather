@@ -8,4 +8,5 @@ urlpatterns = [
     path("routes", views.RoutesView.as_view()),
     path("routes/backups", views.BackupsView.as_view()),
     path("weather", views.WeatherView.as_view()),
+    path("heatmap", views.HeatmapView.as_view()),
 ]

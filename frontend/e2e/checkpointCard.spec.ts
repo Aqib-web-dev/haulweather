@@ -47,7 +47,8 @@ async function openTrip(page: Page, count: 1 | 2 | 3 = 3) {
 
 async function openScoredTrip(page: Page) {
   await openTrip(page)
-  await expectView(page, firstView)
+  // Not which line is widest: on a small map the heatmap's squares reach the lines.
+  await expectView(page, { color: firstView.color, drawn: firstView.drawn })
   await expect(legend(page)).toBeVisible()
 }
 
@@ -66,6 +67,8 @@ const levelsOf = (route: number) =>
 const NO_LEVELS = MIDDLE.map(() => 'unknown')
 
 test('colours each piece of the line and each circle with its own level', async ({ page }) => {
+  // Never answered, because the circles then show the heatmap.
+  await page.route('**/api/heatmap', () => {})
   await openScoredTrip(page)
   await expectLineLevels(page, 1, levelsOf(1))
 
@@ -363,6 +366,7 @@ for (const size of [
   { width: 667, height: 375 },
   { width: 812, height: 375 },
   { width: 932, height: 430 },
+  { width: 900, height: 375 },
 ]) {
   test(`leaves a circle halfway down clear at ${size.width} x ${size.height} px`, async ({
     page,

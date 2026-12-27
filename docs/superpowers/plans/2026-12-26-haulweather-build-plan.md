@@ -890,31 +890,31 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - `HeatmapSerializer`: up to 1,500 grid points and 1,800 checkpoints, a search hour in the last 3 hours.
 - `HeatmapView` shares the weather limit of 200 a day, gives waiting and busy replies like the weather, and logs the same two times.
 
-- [ ] Tests first: hours 0, 24 and 48 use the right forecast. Leaving at 2:20, hour 0 uses 3:00. A checkpoint reached at hour 5 has the same level here and in the weather reply. Its forecast is reused, so no request is sent for it. A partly fetched batch gives no levels.
-- [ ] Run BE-TEST `trips`, see the new tests fail, write the code, see them pass.
-- [ ] Time the heatmap as in Task 4.0, at 25 and 10 miles, then add up routes, weather and heatmap and follow its rule. This replaces the earlier target of 3 seconds on the Mac, which could be far too slow on Render.
+- [x] Tests first: hours 0, 24 and 48 use the right forecast. Leaving at 2:20, hour 0 uses 3:00. A checkpoint reached at hour 5 has the same level here and in the weather reply. Its forecast is reused, so no request is sent for it. A partly fetched batch gives no levels.
+- [x] Run BE-TEST `trips`, see the new tests fail, write the code, see them pass.
+- [x] Time the heatmap as in Task 4.0, at 25 and 10 miles, then add up routes, weather and heatmap and follow its rule. This replaces the earlier target of 3 seconds on the Mac, which could be far too slow on Render.
 
 ### Task 6.2: Squares and circles on the map
 
-**Files:** Modify `frontend/src/api/tripApi.ts`, `frontend/src/features/trip/useTripSearch.ts`, `frontend/src/features/map/mapLayers.ts`, `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`, `frontend/src/api/madeUpReplies.ts`. Test: `frontend/src/features/map/mapLayers.test.ts`, `frontend/e2e/heatmap.spec.ts`.
+**Files:** Create `frontend/src/features/trip/waitingRequests.ts`, `frontend/src/features/trip/madeUpSearch.tsx`, `frontend/src/features/trip/useTripSearch.weather.test.tsx`, `frontend/src/features/trip/useTripSearch.heatmap.test.tsx`. Modify `frontend/src/api/tripApi.ts`, `frontend/src/features/trip/useTripSearch.ts`, `frontend/src/features/map/mapLayers.ts`, `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/common/WaitingMessage.tsx`, `frontend/src/common/levels.ts`. Test: `frontend/src/features/map/mapLayers.test.ts`, `frontend/src/features/map/TripMap.test.tsx`, `frontend/src/features/map/MapArea.test.tsx`, `frontend/e2e/heatmap.spec.ts`, `frontend/e2e/madeUpServices.ts`, `frontend/e2e/weather.spec.ts`, `frontend/e2e/checkpointCard.spec.ts`.
 
 - The heatmap is asked for only after the weather is done, with `useWaitingQuery`.
 - Squares go under the circles, and both under the roads. Colours change with `setFeatureState` only. The rules about old and lost colours in Task 4.5 apply here too, with the slider hour.
 - **Loading:** "Loading the heatmap…" or the countdown, with the slider off. The results still work. **Error:** "Couldn't load the heatmap" or the busy message, with Retry for the heatmap only. **Long trips:** "The heatmap is approximate on long trips. Zoom in for more detail."
 
-- [ ] Tests first: the layer order. It never starts before the weather is done. A failure keeps the results, and Retry sends only the heatmap. The approximate message follows `is_approximate`. With the background blocked, the squares are still drawn.
-- [ ] Browser test: the colours of 3 squares and 3 circles match the reply.
-- [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
+- [x] Tests first: the layer order. It never starts before the weather is done. A failure keeps the results, and Retry sends only the heatmap. The approximate message follows `is_approximate`. With the background blocked, the squares are still drawn.
+- [x] Browser test: the colours of 3 squares and 3 circles match the reply.
+- [x] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
 ### Task 6.3: Slider
 
-**Files:** Create `frontend/src/features/heatmap/HeatmapSlider.tsx`. Modify `frontend/src/features/trip/tripSlice.ts` (add `sliderHour`), `frontend/src/features/map/MapArea.tsx`. Test: `frontend/src/features/heatmap/HeatmapSlider.test.tsx`, `frontend/e2e/heatmap.spec.ts`.
+**Files:** Create `frontend/src/features/heatmap/HeatmapSlider.tsx`. Modify `frontend/src/features/trip/tripSlice.ts` (add `sliderHour`), `frontend/src/features/trip/useTripSearch.ts` (add `sliderSteps`), `frontend/src/features/map/MapArea.tsx`, `frontend/src/api/madeUpReplies.ts`. Test: `frontend/src/features/heatmap/HeatmapSlider.test.tsx`, `frontend/src/features/trip/tripSlice.test.ts`, `frontend/src/features/map/MapArea.test.tsx`, `frontend/src/features/map/TripMap.test.tsx`, `frontend/src/app/App.test.tsx`, `frontend/e2e/heatmap.spec.ts`, `frontend/e2e/touch.spec.ts`, `frontend/e2e/checkpointCard.spec.ts`.
 
 - 0 to 48 in steps of 1. It shows "Mon, Dec 28, 2:20 PM CST" and "5 h after departure", from `slider_steps`.
 - Two labels are always visible: "Weather at 2:20 PM" and "Risk when you arrive".
 
-- [ ] Tests first: hours 0, 24 and 48 show the right texts and colours. Moving it sends no requests and doesn't change the route line, the recommendation, the lists or an open card. Arrow keys move it. A new search sets it back to 0.
-- [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
+- [x] Tests first: hours 0, 24 and 48 show the right texts and colours. Moving it sends no requests and doesn't change the route line, the recommendation, the lists or an open card. Arrow keys move it. A new search sets it back to 0.
+- [x] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
 ### How to check it (in Browser testing)
 
@@ -925,7 +925,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 5. Plan Los Angeles to New York. You should see the "approximate" message. A countdown may appear first.
 6. Lose the connection during "Loading the heatmap…" (faked). The results should stay, with Retry for the heatmap.
 
-- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add the heatmap and 48-hour slider`.
+- [x] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add the heatmap and 48-hour slider`.
 
 ---
 
@@ -935,7 +935,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 
 ### Task 7.1: Condition buttons
 
-**Files:** Create `frontend/src/features/heatmap/HeatmapButtons.tsx`. Modify `backend/trips/services/heatmap.py`, `backend/trips/tests/test_heatmap.py`, `backend/trips/views.py`, `frontend/src/api/tripApi.ts`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/features/trip/tripSlice.ts` (add `heatmapButton`), `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`. Test: `frontend/src/features/heatmap/HeatmapButtons.test.tsx`, `frontend/e2e/heatmap.spec.ts`.
+**Files:** Create `frontend/src/features/heatmap/HeatmapButtons.tsx`. Modify `backend/trips/services/heatmap.py`, `backend/trips/services/risk.py`, `backend/trips/replies.py`, `backend/trips/tests/test_heatmap.py`, `backend/trips/tests/test_heatmap_api.py`, `frontend/src/api/tripApi.ts`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/features/trip/tripSlice.ts` (add `heatmapButton`), `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`. Test: `frontend/src/features/heatmap/HeatmapButtons.test.tsx`, `frontend/e2e/heatmap.spec.ts`.
 
 - `level_digits` now returns `{overall, wind, rain, snow}`. Wind includes the load rules.
 - Buttons Overall, Wind, Rain and Snow in one row, starting on Overall, off until the heatmap is ready.
@@ -947,7 +947,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 
 ### Task 7.2: Truck marker
 
-**Files:** Modify `backend/trips/services/checkpoints.py`, `backend/trips/tests/test_checkpoints.py`, `backend/trips/views.py`, `backend/trips/tests/test_routes_api.py`, `frontend/src/api/tripApi.ts`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`. Test: `frontend/e2e/truckMarker.spec.ts`.
+**Files:** Modify `backend/trips/services/checkpoints.py`, `backend/trips/tests/test_checkpoints.py`, `backend/trips/replies.py`, `backend/trips/tests/test_routes_api.py`, `frontend/src/api/tripApi.ts`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`. Test: `frontend/e2e/truckMarker.spec.ts`.
 
 - `truck_positions(route, rests, depart_at) -> list[[longitude, latitude]]`: 49 places. Uses TomTom's own times, and stays at a rest's place for 10 hours.
 - Both routes replies get `truck_positions` and `arrives_after_slider`. The marker sits above everything else on the map.
@@ -1190,7 +1190,7 @@ The notes from Run 1 were cleared after Stop 1. They are in this file at commit 
 - **Real place searches sent by mistake, 26 December 2026.** While measuring the checkpoint card in Task 4.5, a helper's throwaway script removed the browser tests' block on real requests. The test server passed them to the owner's running Django. Up to 48 place searches for "dall" and "chic" probably reached TomTom, out of 2,500 a month. They also count towards that Django's 100 place searches a day for this Mac. No routes, weather or map requests got out. The test server now passes nothing on (`preview` in `frontend/vite.config.ts`).
 - **If Open-Meteo is down while 8 visitors search at once**, all 8 of the server's threads can wait for up to 50 seconds, and the health check can't answer. From Render's docs, not tested: it stops sending visitors after 15 seconds and restarts the app after 60. The 50-second limit from Task 4.2b avoids the restart, not the pause. See open question 2.
 - **Not tried yet:** an iPhone, and whether the map stays still when a phone's address bar hides.
-- **Timing our own calculations (Task 4.0).** To see it, from the `backend` folder: `uv run --no-project --python .venv/bin/python --env-file ../.env.example python -m trips.tests.time_big_trip`. The Render numbers are estimates: the Mac time multiplied by X. **X is about 13.8** (5.6 s on Render, 0.405 s on the Mac), the same in 3 runs. So the weather and the heatmap together must take under about 0.32 s on the Mac.
+- **Timing our own calculations (Task 4.0).** To see it, from the `backend` folder: `uv run --no-project --python .venv/bin/python --env-file ../.env.example python -m trips.tests.time_big_trip`. The Render numbers are estimates: the Mac time multiplied by X. **X is about 13.8** (5.6 s on Render, 0.405 s on the Mac), the same in 3 runs. So all three together must take under about 0.72 s on the Mac.
 
   | After | Checkpoints | Routes, Mac | Routes, Render estimate |
   |---|---|---|---|
@@ -1208,4 +1208,30 @@ The notes from Run 1 were cleared after Stop 1. They are in this file at commit 
 
   The Feature 5 rows are the last of 3 runs, with the Mac also doing other work. Over the 3 runs the estimates were 6.9 to 7.1 s at 25 miles, and 8.9 to 9.2 s at 10 miles.
 
-  About 80 to 85% of the weather's time is reading Open-Meteo's replies, about 0.024 s for each 100 places. This leaves the heatmap about 0.22 s on the Mac at 25 miles, and about 0.11 s at 10 miles. This trip's heatmap has 610 places, so reading their replies alone would take about 0.15 s. Expect the 10-second rule to matter at Task 6.1.
+  About 80 to 85% of the weather's time is reading Open-Meteo's replies, about 0.024 s for each 100 places. That was before Task 6.1 made it faster.
+
+  With the heatmap (610 grid points), from the same command. "Simple" is the first version of Task 6.1 and "faster" is the final one, which gives the same results. X stays at 13.8, from Task 4.0, because the routes it was measured with are now faster:
+
+  | After | Checkpoints | Routes, Mac | Weather, Mac | Heatmap, Mac | All three, Mac | All three, Render estimate |
+  |---|---|---|---|---|---|---|
+  | Task 6.1, simple | 25 miles, 345 of them | 0.414 s | 0.098 s | 0.334 s | 0.847 s | 11.7 s |
+  | Task 6.1, simple | 10 miles, 857 of them | 0.367 s | 0.261 s | 0.433 s | 1.061 s | 14.6 s |
+  | Task 6.1, faster | 25 miles, 345 of them | 0.242 s | 0.075 s | 0.195 s | 0.512 s | 7.1 s |
+  | Task 6.1, faster | 10 miles, 857 of them | 0.213 s | 0.206 s | 0.236 s | 0.655 s | 9.0 s |
+
+  Each row is a middle run, of 3 for the simple version and 6 for the faster one. The faster version's estimates were 7.0 to 7.5 s at 25 miles. At 10 miles five were 9.0 to 9.1 s, and one was 9.9 s, when the Mac was probably busy. The review also had one run of 9.9 s in 3. So the room left at 10 miles is about 1 s on Render, or 0.07 s on the Mac. A trial of Feature 7's wind, rain and snow levels added about 0.01 s on the Mac.
+
+  These times leave out reading TomTom's reply, which the log counts as waiting: about 0.06 s on the Mac, or 0.9 s on Render by estimate. With it, the 10-mile trip comes to about 9.9 to 10.7 s of real work on Render, by estimate.
+
+- **Slider speed (Task 6.3).** Chrome on this Mac at a phone's size, the processor slowed 6 times, 1,500 squares and 1,799 circles. The graphics chip wasn't slowed, and no real phone was measured. Three runs each. "Slowest update" runs from the finger reaching an hour to the graphics finishing that picture:
+
+  | Drag | Weather | Frames a second | Slowest update |
+  |---|---|---|---|
+  | 48 hours in 4 seconds | Moving storms | 60 | 0.061 to 0.066 s |
+  | 48 hours in 4 seconds | Every shape changes each hour | 48 to 49 | 0.078 to 0.084 s |
+  | 48 hours in 1 second | Moving storms | 57 | 0.137 to 0.196 s |
+  | 48 hours in 1 second | Every shape changes each hour | 45 to 49 | 0.140 to 0.167 s |
+
+  Q23's targets are 50 frames a second and 0.1 s. A normal drag over moving storms meets both. The very fast drag has a few updates over 0.1 s: 3 to 13 of about 114 to 162 a run, over both kinds of weather. Another way of measuring, before the thumb was fixed and without waiting for the graphics, gave 0.047 s at most with storms. Weather where every shape changes each hour isn't real. Task 8.3 measures this again.
+- **A small screen limit.** In a window about 900 px wide and 581 to 636 px tall, with both the heatmap's and the background's errors showing, the longest cards cover their own circle. Everything can still be reached.
+- **MapLibre leaves out line pieces under about a third of a pixel.** On a 320 px phone a made-up coast-to-coast trip lost its route lines. `tolerance: 0` in `mapLayers.ts` fixed it.

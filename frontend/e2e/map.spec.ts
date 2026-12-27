@@ -50,6 +50,18 @@ async function dragMap(page: Page) {
   await page.mouse.up()
 }
 
+// A view can look right just before a zoom ends, and turning the screen then stops the zoom there.
+async function expectStill(page: Page) {
+  let picture = ''
+  await expect
+    .poll(async () => {
+      const before = picture
+      picture = (await map(page).screenshot()).toString('base64')
+      return picture === before
+    })
+    .toBe(true)
+}
+
 // The new size is on the page before the map takes it, so this waits for the map.
 async function turn(page: Page, to: { width: number; height: number }) {
   const before = (await map(page).boundingBox())!
@@ -296,6 +308,7 @@ for (const { device, from, to } of [
       await move(page)
       const view = { drawn: ALL_ROUTES, widest: 'route-1' }
       await expectView(page, view, moved)
+      await expectStill(page)
 
       const fittedAt = await turn(page, to)
 

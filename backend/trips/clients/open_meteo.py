@@ -180,8 +180,8 @@ def _read_values(values: list | None, hours: int) -> list:
     """One reading for every hour, with None for a gap. `Forecast` checks the numbers."""
     if values is None:
         return [None] * hours
-    # True would be saved as 1.
-    if len(values) != hours or bool in map(type, values):
+    # True would be saved as 1. The `set` makes it quick: a few types to compare, not hundreds.
+    if len(values) != hours or bool in set(map(type, values)):
         raise ValueError("Not a number or a gap for every hour")
     return values
 

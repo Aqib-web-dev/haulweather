@@ -38,7 +38,9 @@ test('counts down to the rest of the weather, then carries on by itself', async 
 
   await expect(plan(page)).toBeEnabled({ timeout: 10_000 })
   await expect(countdown(page)).toHaveCount(0)
-  expect(requests).toEqual(['/api/routes', '/api/weather', '/api/weather'])
+  await expect
+    .poll(() => requests)
+    .toEqual(['/api/routes', '/api/weather', '/api/weather', '/api/heatmap'])
 })
 
 test('fits the countdown on a 320 px phone with text twice as large', async ({ page }) => {
@@ -87,7 +89,9 @@ test('keeps the routes when the weather is busy, and Retry asks only for the wea
 
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(plan(page)).toBeEnabled()
-  expect(requests).toEqual(['/api/routes', '/api/weather', '/api/weather'])
+  await expect
+    .poll(() => requests)
+    .toEqual(['/api/routes', '/api/weather', '/api/weather', '/api/heatmap'])
 })
 
 for (const width of [375, 1280]) {

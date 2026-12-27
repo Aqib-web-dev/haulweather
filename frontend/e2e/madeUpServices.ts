@@ -1,5 +1,5 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test'
-import { madeUpWeatherReply } from '../src/api/madeUpReplies'
+import { madeUpHeatmapReply, madeUpWeatherReply } from '../src/api/madeUpReplies'
 
 // Made-up replies for the browser tests: nothing here reaches a real service.
 const places = {
@@ -59,6 +59,9 @@ export const test = base.extend<{ background: Background }>({
       })
       await page.route('**/api/weather', (route) =>
         route.fulfill({ json: madeUpWeatherReply(route.request().postDataJSON().routes) }),
+      )
+      await page.route('**/api/heatmap', (route) =>
+        route.fulfill({ json: madeUpHeatmapReply(route.request().postDataJSON()) }),
       )
       await page.route('https://tiles.openfreemap.org/**', (route) => {
         const { pathname } = new URL(route.request().url())

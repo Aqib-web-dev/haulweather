@@ -1,13 +1,13 @@
 import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson'
 import type { LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
 import { madeUpRoutesReply, madeUpWeatherReply } from '../../api/madeUpReplies'
-import type { LongitudeLatitude, TruckRoute } from '../../api/tripApi'
+import type { HeatmapGrid, LongitudeLatitude, TruckRoute } from '../../api/tripApi'
 import { LEVELS } from '../../common/levels'
 import { madeUpBackground } from './madeUpBackground'
-import { buildMapStyle, isOurSource, shapeColors } from './mapLayers'
+import { arrivalColors, buildMapStyle, colorsAtHour, isOurSource } from './mapLayers'
 
-const { routes } = madeUpRoutesReply(3)
-const trip = { routes, selectedRouteId: 'route-2', intervalMiles: 50, spacingDegrees: 0.2 }
+const { routes, heatmap_grid: heatmapGrid } = madeUpRoutesReply(3)
+const trip = { routes, selectedRouteId: 'route-2', intervalMiles: 50, heatmapGrid }
 const noLayers: StyleSpecification = { version: 8, sources: {}, layers: [] }
 const LEVEL_COLOR = ['coalesce', ['feature-state', 'color'], '#74787d']
 
@@ -49,12 +49,18 @@ function routeThrough(places: LongitudeLatitude[]): TruckRoute {
   return { ...routes[0], checkpoints }
 }
 
+const gridAt = (points: LongitudeLatitude[], spacing_degrees = 0.2): HeatmapGrid => ({
+  spacing_degrees,
+  is_approximate: false,
+  points,
+})
+
 function circlesAt(places: LongitudeLatitude[], intervalMiles = 50, spacingDegrees = 0.2) {
   const style = buildMapStyle(noLayers, {
     routes: [routeThrough(places)],
     selectedRouteId: 'route-1',
     intervalMiles,
-    spacingDegrees,
+    heatmapGrid: gridAt([], spacingDegrees),
   })
   return readFeatures<Polygon>(style, 'checkpoint-circles')
 }
@@ -68,11 +74,12 @@ function milesBetween([west, south]: number[], [east, north]: number[]): number 
 }
 
 describe('drawing order', () => {
-  test('is background, circles, roads, routes, then every name', () => {
+  test('is background, squares, circles, roads, routes, then every name', () => {
     expect(layerIds(madeUpBackground)).toEqual([
       'background',
       'water',
       'building',
+      'heatmap-squares',
       'checkpoint-circles',
       'highway_casing',
       'highway_inner',
@@ -85,7 +92,7 @@ describe('drawing order', () => {
   })
 
   test('has only our layers when the background has none', () => {
-    expect(layerIds(noLayers)).toEqual(['checkpoint-circles', ...OUR_ROUTES])
+    expect(layerIds(noLayers)).toEqual(['heatmap-squares', 'checkpoint-circles', ...OUR_ROUTES])
   })
 
   test('puts our layers on top when there are no roads or names', () => {
@@ -93,6 +100,7 @@ describe('drawing order', () => {
     expect(layerIds({ ...madeUpBackground, layers })).toEqual([
       'background',
       'water',
+      'heatmap-squares',
       'checkpoint-circles',
       ...OUR_ROUTES,
     ])
@@ -105,6 +113,7 @@ describe('drawing order', () => {
       'water',
       'building',
       'boundary_state',
+      'heatmap-squares',
       'checkpoint-circles',
       ...OUR_ROUTES,
       'water_name',
@@ -132,6 +141,13 @@ test("knows its own sources from the background's", () => {
 })
 
 describe('route lines', () => {
+  // By default MapLibre leaves out pieces shorter than about a third of a pixel, which happens when
+  // zoomed far out.
+  test('has MapLibre draw the shortest pieces too', () => {
+    const { sources } = buildMapStyle(noLayers, trip)
+    expect(sources['route-lines']).toMatchObject({ tolerance: 0 })
+  })
+
   test('have one piece per checkpoint, joined at the ends', () => {
     const pieces = linePieces(buildMapStyle(madeUpBackground, trip))
 
@@ -178,6 +194,55 @@ describe('route lines', () => {
     for (const id of OUR_ROUTES) {
       expect(lineLayer(id).layout).toEqual({ 'line-cap': 'round', 'line-join': 'round' })
     }
+  })
+})
+
+describe('heatmap squares', () => {
+  const squaresAt = (points: LongitudeLatitude[], spacingDegrees?: number) =>
+    readFeatures<Polygon>(
+      buildMapStyle(noLayers, { ...trip, heatmapGrid: gridAt(points, spacingDegrees) }),
+      'heatmap-squares',
+    )
+
+  test.each([0.2, 0.4])('are %f degrees wide and high, around their point', (spacingDegrees) => {
+    const points: LongitudeLatitude[] = [
+      [-100, 40],
+      [-80.4, 25.2],
+    ]
+    const half = spacingDegrees / 2
+
+    squaresAt(points, spacingDegrees).forEach(({ geometry }, index) => {
+      const [longitude, latitude] = points[index]
+      const [west, east] = [longitude - half, longitude + half]
+      const [south, north] = [latitude - half, latitude + half]
+      const ring = [
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south],
+      ]
+      expect(geometry).toEqual({ type: 'Polygon', coordinates: [ring] })
+    })
+  })
+
+  test('have their place in the grid as their number', () => {
+    const squares = readFeatures<Polygon>(buildMapStyle(noLayers, trip), 'heatmap-squares')
+    expect(squares.map(({ id }) => id)).toEqual(heatmapGrid.points.map((_point, index) => index))
+  })
+
+  test('are clear until they have a colour, then solid with no lines between them', () => {
+    const layer = buildMapStyle(noLayers, trip).layers.find(({ id }) => id === 'heatmap-squares')
+
+    expect(layer).toMatchObject({
+      type: 'fill',
+      source: 'heatmap-squares',
+      paint: {
+        'fill-color': ['coalesce', ['feature-state', 'color'], 'transparent'],
+        'fill-antialias': false,
+      },
+    })
+    expect(layer?.paint).not.toHaveProperty('fill-opacity')
   })
 })
 
@@ -266,13 +331,13 @@ test('numbers the first routes the same when a backup is added', () => {
   expect(idsFor(3).slice(0, idsFor(2).length)).toEqual(idsFor(2))
 })
 
-describe('the colour of each shape', () => {
+describe('the colour of each shape on arrival', () => {
   const weather = madeUpWeatherReply(routes)
   const features = linePieces(buildMapStyle(noLayers, trip))
 
   test('is its own level, found by its route and its place in the list', () => {
     // In another order than the routes on the map.
-    const colors = shapeColors(routes, { ...weather, routes: weather.routes.toReversed() })
+    const colors = arrivalColors(routes, { ...weather, routes: weather.routes.toReversed() })
 
     expect(colors).toHaveLength(features.length)
     let id = 0
@@ -290,10 +355,37 @@ describe('the colour of each shape', () => {
     const [first] = weather.routes
     const some = { ...weather, routes: [{ ...first, checkpoints: first.checkpoints.slice(0, 2) }] }
 
-    const colors = shapeColors(routes, some)
+    const colors = arrivalColors(routes, some)
 
     expect(colors.slice(0, 2)).toEqual([LEVELS.low.color, LEVELS.moderate.color])
     expect(new Set(colors.slice(2))).toEqual(new Set([LEVELS.unknown.color]))
     expect(colors).toHaveLength(features.length)
+  })
+})
+
+describe('the colour of each place at an hour', () => {
+  const digits = [...'012345'].map((digit) => digit.padEnd(49, '1'))
+
+  test('is the one of its digit, in the order of the reply', () => {
+    expect(colorsAtHour(digits, 0)).toEqual(
+      (['unknown', 'low', 'moderate', 'high', 'severe', 'no_travel'] as const).map(
+        (level) => LEVELS[level].color,
+      ),
+    )
+  })
+
+  test.each([
+    [0, 'severe'],
+    [1, 'low'],
+    [47, 'unknown'],
+    [48, 'no_travel'],
+  ] as const)('at hour %i is the digit of that hour', (hour, level) => {
+    const text = `41${'2'.repeat(45)}05`
+    expect(text).toHaveLength(49)
+    expect(colorsAtHour([text], hour)).toEqual([LEVELS[level].color])
+  })
+
+  test('is Unknown grey if the reply leaves it out', () => {
+    expect(colorsAtHour(['1'], 5)).toEqual([LEVELS.unknown.color])
   })
 })

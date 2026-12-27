@@ -131,6 +131,35 @@ class WeatherApiCase(ClearCachesMixin, APISimpleTestCase):
         self.assertEqual(reply["status"], "done")
         return reply
 
+    def plan_the_longest_trip(self):
+        """Our own routes address's reply for it, with 362 checkpoints on each of 3 routes."""
+        roads = [
+            route_result(driving_seconds=230_000, metres=5_800_000.7, latitude=40 + n, spacing=2)
+            for n in range(3)
+        ]
+        ends = [
+            {"label": "Made Up", "latitude": 40.0, "longitude": longitude, "state_code": "KS"}
+            for longitude in (-100.0, -98.0)
+        ]
+        trip = {
+            "origin": ends[0],
+            "destination": ends[1],
+            "departure_local": "2027-01-05T12:05",  # 10 days ahead, less a few seconds
+            "load_lb": 50_000,
+            "interval_miles": 10,
+        }
+
+        def tomtom(request, timeout):
+            if "/copyrights/" in request.full_url:
+                raise URLError("made up")
+            return routes_response(*roads)
+
+        with (
+            override_settings(TOMTOM_API_KEY="made-up"),
+            patch("trips.clients.tomtom.urlopen", tomtom),
+        ):
+            return self.client.post("/api/routes", trip, format="json").json()
+
     def first_checkpoint(self, forecast, **changes):
         self.start_over()
         self.usual_forecast = forecast
@@ -387,36 +416,13 @@ class DoneTests(WeatherApiCase):
         levels = [[stop["level"] for stop in each["checkpoints"]] for each in reply["routes"]]
         self.assertEqual(levels, [["low", "unknown"], ["low", "low"]])
 
-    @override_settings(TOMTOM_API_KEY="made-up")
     def test_the_longest_trip_the_routes_reply_can_send_is_accepted(self):
-        roads = [
-            route_result(driving_seconds=230_000, metres=5_800_000.7, latitude=40 + n, spacing=2)
-            for n in range(3)
-        ]
-        ends = [
-            {"label": "Made Up", "latitude": 40.0, "longitude": longitude, "state_code": "KS"}
-            for longitude in (-100.0, -98.0)
-        ]
-        trip = {
-            "origin": ends[0],
-            "destination": ends[1],
-            "departure_local": "2027-01-05T12:05",  # 10 days ahead, less a few seconds
-            "load_lb": 50_000,
-            "interval_miles": 10,
-        }
-
-        def tomtom(request, timeout):
-            if "/copyrights/" in request.full_url:
-                raise URLError("made up")
-            return routes_response(*roads)
-
-        with patch("trips.clients.tomtom.urlopen", tomtom):
-            planned = self.client.post("/api/routes", trip, format="json").json()
+        planned = self.plan_the_longest_trip()
         names = ["id", "name", "distance_miles", "driving_seconds", "rest_seconds", "checkpoints"]
         routes = [{name: each[name] for name in names} for each in planned["routes"]]
         self.assertEqual([len(each["checkpoints"]) for each in routes], [362] * 3)
 
-        response = self.ask(routes, search_hour=planned["search_hour"], load_lb=trip["load_lb"])
+        response = self.ask(routes, search_hour=planned["search_hour"], load_lb=50_000)
 
         # Too many places for one minute, so this is the first part.
         self.assertEqual(response.status_code, 200, response.content)

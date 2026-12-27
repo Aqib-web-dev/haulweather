@@ -13,6 +13,7 @@ from trips.services.routes import (
     different_share,
     distance_miles,
     simplify,
+    squared_degrees_apart,
     stays_in_us,
 )
 
@@ -86,6 +87,19 @@ class SimplifyTests(SimpleTestCase):
         self.assertLess(len(simplified), 200)
         self.assertEqual((simplified[0], simplified[-1]), (winding[0], winding[-1]))
         self.assertLessEqual(max(metres_to_line(point, simplified) for point in winding), 100)
+
+    def test_the_farthest_point_is_the_one_squared_degrees_apart_gives(self):
+        # `simplify` has the same sums written out, and always keeps the farthest bend.
+        for number in range(200):
+            bends = [(sin(number + i) * 3, i + cos(number * i)) for i in range(1, 9)]
+            road = line((0, 0), *bends, (0, 10))
+            middle = road[1:-1]
+            apart = [
+                squared_degrees_apart(point, road[0], road[-1], cos(radians(point[0])))
+                for point in middle
+            ]
+            with self.subTest(number=number):
+                self.assertIn(middle[apart.index(max(apart))], simplify(road))
 
     def test_a_straight_road_keeps_only_its_ends(self):
         road = line(*((i, 0) for i in range(101)))
