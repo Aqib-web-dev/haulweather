@@ -3,8 +3,33 @@
 Weather-aware truck routing. Enter a trip and a load, and haulweather compares the truck
 routes, checks the weather you would meet along each one, and recommends the safest.
 
-**Status:** the design and architecture are finished. Only the Cloudflare Worker is written
-so far, so there is no app to run yet.
+**Status:** the project is set up, and the app is being built. So far the page shows only its
+heading and the back end answers a health check. The Cloudflare Worker is written.
+
+## Setup
+
+You need [uv](https://docs.astral.sh/uv/), [nvm](https://github.com/nvm-sh/nvm) and Google
+Chrome, which the browser tests use. Run these in the main folder:
+
+```bash
+uv python install 3.14.10
+nvm install
+uv venv --python 3.14.10 backend/.venv
+uv pip install --python backend/.venv -r backend/requirements-dev.txt
+(cd frontend && npm install)
+```
+
+## Checks
+
+Run these in the main folder, after `nvm use`:
+
+```bash
+uv run --no-project --python backend/.venv/bin/python --env-file .env.example python backend/manage.py test trips
+backend/.venv/bin/ruff check backend
+backend/.venv/bin/ruff format --check backend
+(cd frontend && npm run typecheck && npm run lint && npm test && npm run build && npm run e2e)
+(cd worker && node --test)
+```
 
 ## Stack
 

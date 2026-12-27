@@ -245,12 +245,12 @@ Reply: `waiting` or `busy` as above, or `{status: "done", grid: {overall: [text]
 
 The Mac has uv 0.14.0, which knows Python 3.14.10. The Mac's Node is 22.22.0, and nvm is installed.
 
-- [ ] Add the packages from section 2 to Q34 in `docs/requirements.md`, and its extra files to section 2 of `docs/architecture.md`.
+- [x] Add the packages from section 2 to Q34 in `docs/requirements.md`, and its extra files to section 2 of `docs/architecture.md`.
 - [x] `uv --version` is 0.14.0 or later.
-- [ ] Write `.python-version` with `3.14.10` and `.nvmrc` with `26.15.1`.
-- [ ] Run `uv python install 3.14.10`, then `source ~/.nvm/nvm.sh && nvm install`. `node --version` should print `v26.15.1`. In a new terminal, run `nvm use` in the main folder first.
-- [ ] Write `requirements.txt`: `django==6.1.4`, `djangorestframework==3.18.3`, `gunicorn==27.0.1`, `whitenoise==6.12.0`, `tzfpy==2.2.0`. Write `requirements-dev.txt`: `-r requirements.txt` and `ruff==0.17.8`.
-- [ ] Run `uv venv --python 3.14.10 backend/.venv`, then `uv pip install --python backend/.venv -r backend/requirements-dev.txt`. `backend/.venv/bin/python --version` should print `Python 3.14.10`.
+- [x] Write `.python-version` with `3.14.10` and `.nvmrc` with `26.15.1`.
+- [x] Run `uv python install 3.14.10`, then `source ~/.nvm/nvm.sh && nvm install`. `node --version` should print `v26.15.1`. In a new terminal, run `nvm use` in the main folder first.
+- [x] Write `requirements.txt`: `django==6.1.4`, `djangorestframework==3.18.3`, `gunicorn==27.0.1`, `whitenoise==6.12.0`, `tzfpy==2.2.0`. Write `requirements-dev.txt`: `-r requirements.txt` and `ruff==0.17.8`.
+- [x] Run `uv venv --python 3.14.10 backend/.venv`, then `uv pip install --python backend/.venv -r backend/requirements-dev.txt`. `backend/.venv/bin/python --version` should print `Python 3.14.10`.
 
 These five packages installed and ran together on Python 3.14.4 in a throwaway folder, including WhiteNoise serving files under Django 6.1.4.
 
@@ -269,10 +269,10 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 
 **Ruff:** `line-length = 100`, `target-version = "py314"`, rules `E, F, I, N, B, UP`.
 
-- [ ] Tests first: `GET /api/health` gives 200 and `{"status": "ok"}`. With debug off and no secret key, loading the settings raises an error that names `DJANGO_SECRET_KEY`.
-- [ ] Run BE-TEST `trips`. Expected: fail, because the address doesn't exist.
-- [ ] Write the files. Run BE-TEST `trips`. Expected: all pass, and the number of tests found is not 0.
-- [ ] Run both Ruff commands. Expected: "All checks passed!" and nothing to reformat.
+- [x] Tests first: `GET /api/health` gives 200 and `{"status": "ok"}`. With debug off and no secret key, loading the settings raises an error that names `DJANGO_SECRET_KEY`.
+- [x] Run BE-TEST `trips`. Expected: fail, because the address doesn't exist.
+- [x] Write the files. Run BE-TEST `trips`. Expected: all pass, and the number of tests found is not 0.
+- [x] Run both Ruff commands. Expected: "All checks passed!" and nothing to reformat.
 
 ### Task 0.3: React page
 
@@ -292,10 +292,10 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - ESLint: `typescript-eslint`'s recommended rules, ignoring `dist`.
 - Playwright: tests in `e2e/`, the installed Chrome (`channel: 'chrome'`), 375 × 812, and a web server that builds the page and serves it on port 4173.
 
-- [ ] Tests first: `App` shows the heading "haulweather". The browser test opens the page at 375 px and finds the heading, with no sideways scrolling.
-- [ ] Run `npm install`, then FE-TEST. Expected: fail, because `App` doesn't exist.
-- [ ] Write the files. Run the full check from section 1. Expected: all pass.
-- [ ] In `README.md`, replace the status line that says there is no app to run, and add the setup commands from Task 0.1.
+- [x] Tests first: `App` shows the heading "haulweather". The browser test opens the page at 375 px and finds the heading, with no sideways scrolling.
+- [x] Run `npm install`, then FE-TEST. Expected: fail, because `App` doesn't exist.
+- [x] Write the files. Run the full check from section 1. Expected: all pass.
+- [x] In `README.md`, replace the status line that says there is no app to run, and add the setup commands from Task 0.1.
 
 ### How to check it (at Stop 1)
 
@@ -304,7 +304,7 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 3. Open `http://localhost:5173`. You should see the haulweather heading.
 4. Open `http://localhost:5173/api/health`. You should see `{"status":"ok"}`, which shows the page reaches Django.
 
-- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Set up Django, React and the code checks`.
+- [x] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Set up Django, React and the code checks`.
 
 ---
 
@@ -1156,4 +1156,6 @@ A Chrome window may not go as narrow as 375 px, so Playwright covers it, with ma
 
 Add what was found, and the command that makes it again. Clear it after each stop. Never put a secret or a live address here.
 
-None yet.
+- **Unlisted package:** `@testing-library/react` needs `@testing-library/dom`, which isn't on the approved list. npm installs it by itself, and `package-lock.json` fixes its version. To see it: `(cd frontend && npm ls @testing-library/dom)`.
+- **Time zone:** Django is set to UTC. Left unset, it uses America/Chicago, and the log times follow it.
+- **Allowed hosts:** Django checks `DJANGO_ALLOWED_HOSTS` only when something asks for the host, and nothing in the planned middleware does. It does no harm today, but don't count on it as protection.

@@ -31,6 +31,7 @@ On the live app, the TomTom key exists only on Render. The Worker's secret exist
 backend/
   manage.py
   requirements.txt
+  requirements-dev.txt, ruff.toml   Ruff and its settings, kept off Render
   config/                 settings.py, urls.py, wsgi.py
   trips/                  the only Django app
     apps.py, urls.py, views.py, serializers.py, throttles.py
@@ -40,6 +41,9 @@ backend/
     tests/                test_risk.py, test_checkpoints.py and so on
 frontend/
   index.html, package.json, vite.config.ts, tsconfig.json
+  package-lock.json, eslint.config.js, playwright.config.ts
+                          locked versions, ESLint and real-browser test settings
+  e2e/                    the real-browser tests
   src/
     main.tsx
     app/                  App.tsx, store.ts, hooks.ts, theme.ts
@@ -51,6 +55,7 @@ frontend/
       map/                TripMap.tsx
       heatmap/            HeatmapSlider.tsx, HeatmapLegend.tsx
       results/            RecommendationCard.tsx, RouteSummary.tsx, CheckpointList.tsx
+docs/browser-test-cases.md  the browser test cases and their results
 worker/                   worker.js, wrangler.toml, worker.test.js
 build.sh                  builds the page and the back end on Render
 .python-version           3.14.10
@@ -59,6 +64,9 @@ build.sh                  builds the page and the back end on Render
 
 Create a file only when a feature needs it, with no empty folders. The naming rules are in
 [CLAUDE.md](../CLAUDE.md).
+
+Small files may sit beside the listed ones, such as `features/map/nearestCheckpoint.ts`, to keep
+`TripMap.tsx` readable and testable.
 
 `config/`, `trips/` and the three folders inside `trips/` each need an empty `__init__.py`.
 Without them, Django's test runner finds no tests.

@@ -282,6 +282,7 @@ requirements. Ask before adding any other extras.
 - **Q33** The app is called haulweather. That is also its name on Render.
   - Why: it says what the app does, and it still looked free on 26 December 2026.
 - **Q34** Development tools: Vite, Vitest, React Testing Library, jsdom and Playwright are approved, plus Ruff for Python, and ESLint with `typescript-eslint` for TypeScript, to check the code automatically. Node is pinned to 26.15.1 on the Mac and on Render, Python to 3.14.10, and TypeScript to 6.0.3.
+  - **Also approved on 26 December 2026,** installed by name alongside packages already approved: `@emotion/react` and `@emotion/styled` (Material UI doesn't run without them), `@vitejs/plugin-react` (lets Vite build React), and `@types/react` and `@types/react-dom` (TypeScript types for React).
   - **One file for Node:** `.nvmrc` in the main folder. Both `nvm` on the Mac and [Render](https://render.com/docs/node-version) read it.
   - Why: jsdom 31.3.0 asks for Node 22.22.2 or later in version 22, 24.15.0 or later in version 24, or 26 and above. The Mac's default is 22.22.0.
   - Tested in a throwaway folder on Node 26.15.1: the page built, a page test passed with jsdom, and the Worker's four tests passed. Playwright installed and started, but no browser test was run.
