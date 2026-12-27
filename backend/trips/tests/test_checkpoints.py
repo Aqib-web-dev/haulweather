@@ -14,6 +14,7 @@ from trips.services.checkpoints import (
     find_rests,
     hours_text,
     rest_seconds,
+    truck_positions,
 )
 from trips.services.routes import TruckRoute, choose_backups
 
@@ -275,6 +276,58 @@ class FindRestsTests(SimpleTestCase):
 
                 self.assertEqual(rested, timedelta(seconds=rest_seconds(driving * HOUR)))
                 self.assertEqual(rested, len(find_rests(route, DEPART_AT)) * timedelta(hours=10))
+
+
+class TruckPositionsTests(SimpleTestCase):
+    def positions(self, route):
+        positions = truck_positions(route, find_rests(route, DEPART_AT), DEPART_AT)
+        self.assertEqual(len(positions), 49)
+        return positions
+
+    def test_waits_at_the_start_drives_by_the_known_times_and_stays_at_the_end(self):
+        """100 miles in 2 hours, then 60 miles in 3."""
+        timed = {0: 0, 100: 2 * HOUR, 160: 5 * HOUR}
+        route = straight_route(160, [0, 30, 100, 160], timed, 5 * HOUR)
+
+        positions = self.positions(route)
+
+        self.assertEqual(
+            positions[:6],
+            [[-97, 32], [-97, 32.05], [-97, 32.1], [-97, 32.12], [-97, 32.14], [-97, 32.16]],
+        )
+        self.assertEqual(positions[6:], [[-97, 32.16]] * 43)
+
+    def test_stays_in_one_place_for_each_whole_rest(self):
+        """10 miles an hour, so the rests are at miles 110 and 220, between checkpoints."""
+        positions = self.positions(steady_route(hours=25))
+
+        self.assertEqual(positions[10], [-97, 32.1])
+        self.assertEqual(positions[11:22], [[-97, 32.11]] * 11)  # both ends of the 10 hours
+        self.assertEqual(positions[22], [-97, 32.12])
+        self.assertEqual(positions[31], [-97, 32.21])
+        self.assertEqual(positions[32:43], [[-97, 32.22]] * 11)
+        self.assertEqual(positions[43:], [[-97, 32.23], [-97, 32.24], *[[-97, 32.25]] * 4])
+
+    def test_is_at_each_checkpoint_when_it_arrives(self):
+        route = steady_route(hours=30, distance=300)
+        positions = self.positions(route)
+        checked = 0
+        for checkpoint in build_checkpoints(route, 10, DEPART_AT):
+            hour = (checkpoint.arrive_at - DEPART_AT) / timedelta(hours=1)
+            if hour <= 48:
+                self.assertEqual(
+                    positions[int(hour)], [checkpoint.longitude, checkpoint.latitude], hour
+                )
+                checked += 1
+        self.assertEqual(checked, 29)  # hours 0 to 11, 22 to 32 and 43 to 48
+
+    def test_is_at_the_end_on_arrival_when_an_earlier_point_has_the_same_time(self):
+        route = straight_route(100, [0, 90, 100], {90: HOUR}, HOUR)
+
+        self.assertEqual(self.positions(route)[1], [-97, 32.1])
+
+    def test_is_still_driving_or_resting_when_the_slider_ends(self):
+        self.assertEqual(self.positions(steady_route(hours=50, distance=500))[48], [-97, 32.28])
 
 
 class TextTests(SimpleTestCase):

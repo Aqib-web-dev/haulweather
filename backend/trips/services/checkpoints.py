@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from math import ceil
 
+from trips.services.heatmap import SLIDER_HOURS
 from trips.services.routes import Point, TruckRoute, simplify
 from trips.services.time_zones import clock_text, time_zone_at
 
@@ -133,6 +134,27 @@ def find_rests(route: TruckRoute, depart_at: datetime) -> list[Rest]:
         start_at = depart_at + timedelta(seconds=driving + number * REST_SECONDS)
         rests.append(Rest(mile, *_place_at(route, mile, PLACE_DECIMALS), start_at))
     return rests
+
+
+def truck_positions(route: TruckRoute, rests: list[Rest], depart_at: datetime) -> list[list[float]]:
+    """Where the truck is at each hour on the slider, longitude first."""
+    known_miles, known_seconds = _known_times(route)
+    positions = []
+    for hour in range(SLIDER_HOURS + 1):
+        moment = depart_at + timedelta(hours=hour)
+        started = [rest for rest in rests if rest.start_at <= moment]
+        if started and moment <= started[-1].start_at + timedelta(seconds=REST_SECONDS):
+            latitude, longitude = started[-1].latitude, started[-1].longitude
+        else:
+            driving = hour * 3600 - len(started) * REST_SECONDS
+            # An earlier point can have the destination's time, and _fill_in would take that one.
+            if driving >= route.driving_seconds:
+                mile = route.distance_miles
+            else:
+                mile = _fill_in(driving, known_seconds, known_miles)
+            latitude, longitude = _place_at(route, mile, PLACE_DECIMALS)
+        positions.append([longitude, latitude])
+    return positions
 
 
 def half_up(value: float, places: int) -> Decimal:

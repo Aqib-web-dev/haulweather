@@ -7,6 +7,9 @@ import { TILE_COLOR } from './madeUpServices'
 // What the map shows, read from its picture. For the 3 made-up routes.
 
 const MAP_PADDING_PX = 32
+// Where the map's credits take two lines.
+const NARROW_MAP_BOTTOM_PADDING_PX = 56
+const isNarrow = (width: number) => width < 340
 
 const { routes } = madeUpRoutesReply(3)
 // A place on each route, far from the others and from its checkpoints' circles.
@@ -39,14 +42,15 @@ function placeOnMap(
   const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)]
   const [left, right] = [Math.min(...xs), Math.max(...xs)]
   const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
+  const bottomPadding = isNarrow(width) ? NARROW_MAP_BOTTOM_PADDING_PX : MAP_PADDING_PX
   const scale = Math.min(
     (width - 2 * MAP_PADDING_PX) / (right - left),
-    (height - 2 * MAP_PADDING_PX) / (bottom - top),
+    (height - MAP_PADDING_PX - bottomPadding) / (bottom - top),
   )
   const { x, y } = flatten([longitude, latitude])
   return {
     x: width / 2 + (x - (left + right) / 2) * scale,
-    y: height / 2 + (y - (top + bottom) / 2) * scale,
+    y: (height + MAP_PADDING_PX - bottomPadding) / 2 + (y - (top + bottom) / 2) * scale,
   }
 }
 

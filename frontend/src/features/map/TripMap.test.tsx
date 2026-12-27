@@ -7,13 +7,14 @@ import {
   madeUpRoutesReply,
   madeUpWeatherReply,
 } from '../../api/madeUpReplies'
+import type { HeatmapButton } from '../../api/tripApi'
 import { PLAIN_STYLE } from './mapBackground'
 import { arrivalColors, colorsAtHour } from './mapLayers'
 import TripMap, { type TripMapProps } from './TripMap'
 
 // Stands in for MapLibre, which can't draw in jsdom. e2e/map.spec.ts tests the real one. This is
 // for what a browser test can't bring about or see.
-const { maps, tags, MadeUpMap, MadeUpMarker, MadeUpError } = vi.hoisted(() => {
+const { maps, tags, trucks, MadeUpMap, MadeUpMarker, MadeUpError } = vi.hoisted(() => {
   type Listener = (event: unknown) => void
   const maps: MadeUpMap[] = []
   class MadeUpError extends Error {}
@@ -22,6 +23,7 @@ const { maps, tags, MadeUpMap, MadeUpMarker, MadeUpError } = vi.hoisted(() => {
     styles: MapLibre.StyleSpecification[] = []
     fits = 0
     fitOptions: unknown
+    width = 343 // as on a 375 px phone
     listeners: Record<string, Listener[]> = {}
     constructor(public options: { cooperativeGestures: boolean }) {
       maps.push(this)
@@ -63,29 +65,38 @@ const { maps, tags, MadeUpMap, MadeUpMarker, MadeUpError } = vi.hoisted(() => {
       this.fits += 1
       this.fitOptions = options
     }
+    getContainer() {
+      return { clientWidth: this.width }
+    }
     remove() {
       this.isRemoved = true
     }
   }
+  // The markers on a map, by kind.
   const tags: MadeUpMarker[] = []
+  const trucks: MadeUpMarker[] = []
   class MadeUpMarker {
     place?: [number, number]
     map?: MadeUpMap
-    constructor(public options: { element: HTMLElement; anchor: string }) {}
+    onMap: MadeUpMarker[]
+    constructor(public options: { element: HTMLElement; anchor: string }) {
+      this.onMap = options.element.textContent === 'Recommended' ? tags : trucks
+    }
     setLngLat(place: [number, number]) {
       this.place = place
       return this
     }
     addTo(map: MadeUpMap) {
+      if (!this.place) throw new Error('MapLibre needs its place first')
       this.map = map
-      tags.push(this)
+      this.onMap.push(this)
       return this
     }
     remove() {
-      tags.splice(tags.indexOf(this), 1)
+      this.onMap.splice(this.onMap.indexOf(this), 1)
     }
   }
-  return { maps, tags, MadeUpMap, MadeUpMarker, MadeUpError }
+  return { maps, tags, trucks, MadeUpMap, MadeUpMarker, MadeUpError }
 })
 vi.mock('maplibre-gl', async (importOriginal) => ({
   AJAXError: MadeUpError,
@@ -112,6 +123,7 @@ const props: TripMapProps = {
   intervalMiles: 50,
   heatmapGrid,
   hour: 0,
+  heatmapButton: 'overall',
   background: PLAIN_STYLE,
   ...news,
 }
@@ -125,6 +137,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', matchMedia)
   maps.length = 0
   tags.length = 0
+  trucks.length = 0
   vi.clearAllMocks()
 })
 
@@ -183,6 +196,18 @@ test("fits the routes again at each new size, until the driver moves the map", (
   expect(map.fits).toBe(3)
   map.fire('resize', {})
   expect(map.fits).toBe(4)
+})
+
+test('leaves more room at the bottom only where the credits take two lines', () => {
+  render(<TripMap {...props} />)
+  const [map] = maps
+  const paddingAt = (width: number) => {
+    map.width = width
+    map.fire('resize', {})
+    return (map.fitOptions as { padding: unknown }).padding
+  }
+  const forTwoLines = { top: 32, right: 32, bottom: 56, left: 32 }
+  expect([288, 333, 343].map(paddingAt)).toEqual([forTwoLines, forTwoLines, 32])
 })
 
 test.each([
@@ -375,10 +400,10 @@ describe('the colours of the heatmap', () => {
     checkpoints: routes.flatMap(({ checkpoints }) => checkpoints),
   })
   const onArrival = arrivalColors(routes, weather)
-  const coloredAt = (hour: number) => ({
+  const coloredAt = (hour: number, button: HeatmapButton = 'overall') => ({
     'route-lines': onArrival,
-    'heatmap-squares': colorsAtHour(heatmap.grid.overall, hour),
-    'checkpoint-circles': colorsAtHour(heatmap.checkpoints.overall, hour),
+    'heatmap-squares': colorsAtHour(heatmap.grid[button], hour),
+    'checkpoint-circles': colorsAtHour(heatmap.checkpoints[button], hour),
   })
 
   test('come on the squares and the circles, and leave the lines alone', () => {
@@ -407,12 +432,37 @@ describe('the colours of the heatmap', () => {
     expect(tags[0]).toBe(tag)
   })
 
+  test.each(['wind', 'rain', 'snow'] as const)('are those of %s once it is chosen', (button) => {
+    const recommended = { ...weather, recommendation: madeUpRecommendedReply().recommendation }
+    const shown = { ...props, weather: recommended, heatmap, hour: 5 }
+    const { rerender } = render(<TripMap {...shown} />)
+    const [map] = maps
+    const [tag] = tags
+
+    rerender(<TripMap {...shown} heatmapButton={button} />)
+
+    expect(map.colors).toEqual(coloredAt(5, button))
+    expect(map.colors['heatmap-squares']).not.toEqual(coloredAt(5)['heatmap-squares'])
+    expect([maps.length, map.styles.length, map.fits]).toEqual([1, 1, 1])
+    expect(tags).toEqual([tag])
+    expect(tags[0]).toBe(tag)
+
+    map.colors = {}
+    map.fire('style.load', {})
+    expect(map.colors).toEqual(coloredAt(5, button))
+    rerender(<TripMap {...shown} />)
+    expect(map.colors).toEqual(coloredAt(5))
+  })
+
   test('change only where the level does', () => {
     const steady = heatmap.grid.overall.map((_digits, index) => (index < 2 ? '12' : '11'))
     const calm = {
       ...heatmap,
-      grid: { overall: steady },
-      checkpoints: { overall: heatmap.checkpoints.overall.map(() => '33') },
+      grid: { ...heatmap.grid, overall: steady },
+      checkpoints: {
+        ...heatmap.checkpoints,
+        overall: heatmap.checkpoints.overall.map(() => '33'),
+      },
     }
     const { rerender } = render(<TripMap {...props} weather={weather} heatmap={calm} />)
     const [map] = maps
@@ -519,6 +569,57 @@ describe('the "Recommended" tag', () => {
   ])('is %s', (_where, trip, index, anchor) => {
     render(<TripMap {...props} routes={trip} weather={taggedAt(index)} />)
     expect(tags[0].options.anchor).toBe(anchor)
+  })
+})
+
+describe('the truck', () => {
+  const placesOf = (route: number) => routes[route].truck_positions
+
+  test("is one marker at the start, before there is any weather", () => {
+    render(<TripMap {...props} />, { wrapper: StrictMode })
+
+    expect(trucks).toHaveLength(1)
+    expect(trucks[0].map).toBe(maps.find(({ isRemoved }) => !isRemoved))
+    expect(trucks[0].place).toEqual(placesOf(0)[0])
+  })
+
+  test('has a name, and lets taps and drags through to the map', () => {
+    render(<TripMap {...props} />)
+
+    const { element } = trucks[0].options
+    expect(element.role).toBe('img')
+    expect(element.ariaLabel).toBe('Truck')
+    expect(element.style.pointerEvents).toBe('none')
+  })
+
+  test('goes where the selected route has it at the hour, and is the same marker', () => {
+    const { rerender } = render(<TripMap {...props} />)
+    const [truck] = trucks
+
+    for (const [route, hour] of [[0, 5], [0, 16], [1, 16], [2, 20], [2, 48], [0, 0]]) {
+      rerender(<TripMap {...props} selectedRouteId={routes[route].id} hour={hour} />)
+      expect(truck.place).toEqual(placesOf(route)[hour])
+    }
+
+    expect(trucks).toHaveLength(1)
+    expect(trucks[0]).toBe(truck)
+  })
+
+  test('stays when the background changes', () => {
+    const { rerender } = render(<TripMap {...props} hour={9} />)
+    const [truck] = trucks
+
+    rerender(<TripMap {...props} hour={9} background={{ ...PLAIN_STYLE, name: 'Another' }} />)
+
+    expect(trucks).toEqual([truck])
+    expect(truck.place).toEqual(placesOf(0)[9])
+  })
+
+  test('is removed with its map', () => {
+    const { unmount } = render(<TripMap {...props} />)
+    expect(trucks).toHaveLength(1)
+    unmount()
+    expect(trucks).toEqual([])
   })
 })
 

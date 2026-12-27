@@ -54,7 +54,7 @@ frontend/
       trip/               tripSlice.ts
       tripForm/           TripForm.tsx, PlaceField.tsx
       map/                TripMap.tsx
-      heatmap/            HeatmapSlider.tsx, HeatmapLegend.tsx
+      heatmap/            HeatmapButtons.tsx, HeatmapSlider.tsx, HeatmapLegend.tsx
       results/            RecommendationCard.tsx, RouteSummary.tsx, CheckpointList.tsx
 docs/browser-test-cases.md  the browser test cases and their results
 worker/                   worker.js, wrangler.toml, worker.test.js

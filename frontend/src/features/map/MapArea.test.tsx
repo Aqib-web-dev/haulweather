@@ -471,6 +471,33 @@ test('explains the colours once there are some, for as long as there is a map', 
   expect(screen.queryByText('Moderate')).toBeNull()
 })
 
+describe('a trip longer than the slider', () => {
+  const longNote = () => screen.queryByText('Arrives after the 48-hour forecast shown')
+  const reply = madeUpRoutesReply(3)
+  const [first, second, third] = reply.routes
+  const mixed = { ...reply, routes: [first, { ...second, arrives_after_slider: true }, third] }
+
+  test('says so while a route that takes so long is selected', async () => {
+    await openPage()(mixed)
+    expect(longNote()).toBeNull()
+
+    act(() => props().onSelectRoute('route-2'))
+    // Not in the map, where it would cover something.
+    expect(longNote()!.closest('[data-testid="map"]')).toBeNull()
+
+    act(() => props().onSelectRoute('route-3'))
+    expect(longNote()).toBeNull()
+  })
+
+  test('says nothing without a map, which has no slider', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await openPage()(mixed)
+    act(() => props().onSelectRoute('route-2'))
+    act(() => props().onMapError(new Error('broken')))
+    expect(longNote()).toBeNull()
+  })
+})
+
 describe('the heatmap', () => {
   const loadingHeatmap = 'Loading the heatmap…'
   const failure = "Couldn't load the heatmap"
@@ -686,6 +713,95 @@ describe('the heatmap', () => {
       expect(props().heatmap).toEqual(heatmap)
       expect(new Set(madeUpMap.drawn.map(({ hour }) => hour))).toEqual(new Set([0]))
       expect([...texts].filter((text) => /later (day and )?time 48/.test(text))).toEqual([])
+    })
+  })
+
+  describe('its buttons', () => {
+    const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
+    const states = () =>
+      ['Overall', 'Wind', 'Rain', 'Snow'].map((name) => {
+        const isPressed = button(name).getAttribute('aria-pressed') === 'true'
+        return `${isPressed ? 'pressed' : 'not pressed'}, ${button(name).disabled ? 'off' : 'on'}`
+      })
+    const off = ['pressed, off', ...Array<string>(3).fill('not pressed, off')]
+    const on = ['pressed, on', ...Array<string>(3).fill('not pressed, on')]
+
+    test('are there with the map, and off until the heatmap is', async () => {
+      const plan = openPage()
+      expect(screen.queryByRole('button', { name: 'Overall' })).toBeNull()
+      await plan()
+      expect(states()).toEqual(off)
+
+      cleanup()
+      const send = await openHeatmap()
+      expect(states()).toEqual(off)
+      await send({}, 500)
+      expect(states()).toEqual(off)
+      await pressRetry()
+      expect(states()).toEqual(off)
+
+      cleanup()
+      await (await openHeatmap())(heatmap)
+      expect(states()).toEqual(on)
+    })
+
+    test("change the map's levels, and not its hour or the open card, with no request", async () => {
+      await (await openHeatmap())(heatmap)
+      act(() => props().onOpenCheckpoint({ routeId: 'route-1', index: 3 }, { x: 0, y: 0 }))
+      const card = screen.getByRole('group', { name: 'Route 1, Mile 150' })
+      const cardBefore = card.outerHTML
+      fireEvent.keyDown(screen.getByRole('slider', { name: 'Forecast time' }), { key: 'End' })
+      const before = props()
+      expect(before).toMatchObject({ hour: 48, heatmapButton: 'overall' })
+      const fetched = vi.spyOn(globalThis, 'fetch')
+
+      for (const name of ['Wind', 'Rain', 'Snow', 'Overall']) {
+        fireEvent.click(button(name))
+        expect(props()).toMatchObject({ hour: 48, heatmapButton: name.toLowerCase() })
+      }
+      await settle()
+
+      for (const same of ['routes', 'heatmapGrid', 'background', 'weather', 'heatmap'] as const) {
+        expect(props()[same]).toBe(before[same])
+      }
+      expect(card.isConnected).toBe(true)
+      expect(card.outerHTML).toBe(cardBefore)
+      expect(fetched).not.toHaveBeenCalled()
+    })
+
+    test('go back to Overall for a new trip, and never show it the old choice', async () => {
+      const requests: unknown[] = [trip, weather, heatmap]
+      vi.stubGlobal('fetch', async () => {
+        const reply = requests.shift()
+        return reply ? Response.json(reply) : new Promise(() => {})
+      })
+      const plan = openPage()
+      await plan(null)
+      fireEvent.click(button('Rain'))
+      expect(props().heatmapButton).toBe('rain')
+
+      madeUpMap.drawn = []
+      requests.push(trip, weather, heatmap)
+      await plan(null)
+
+      expect(states()).toEqual(on)
+      expect(props().heatmap).toEqual(heatmap)
+      expect(new Set(madeUpMap.drawn.map(({ heatmapButton }) => heatmapButton))).toEqual(
+        new Set(['overall']),
+      )
+    })
+
+    test('go away with a broken map, and keep the choice for the Retry', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      await (await openHeatmap())(heatmap)
+      fireEvent.click(button('Snow'))
+      act(() => props().onMapError(new Error('broken')))
+      expect(screen.queryByRole('button', { name: 'Snow' })).toBeNull()
+
+      await pressRetry()
+
+      expect(button('Snow').getAttribute('aria-pressed')).toBe('true')
+      expect(props().heatmapButton).toBe('snow')
     })
   })
 })

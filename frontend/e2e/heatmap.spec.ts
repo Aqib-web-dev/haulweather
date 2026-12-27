@@ -5,10 +5,17 @@ import {
   madeUpRoutesReply,
   madeUpWeatherReply,
 } from '../src/api/madeUpReplies'
-import type { LongitudeLatitude, RoutesReply } from '../src/api/tripApi'
+import type { HeatmapButton, LongitudeLatitude, RoutesReply } from '../src/api/tripApi'
 import { LEVEL_OF_DIGIT } from '../src/common/levels'
 import { failing, overflowPx, planTrip, test } from './madeUpServices'
-import { levelPixels, loseAndRestoreGraphics, map, tap, type Moved } from './mapPicture'
+import {
+  levelPixels,
+  loseAndRestoreGraphics,
+  map,
+  pixelOf,
+  tap,
+  type Moved,
+} from './mapPicture'
 
 const SPACING = 0.2
 const { routes, ...rest } = madeUpRoutesReply(3)
@@ -41,7 +48,12 @@ const reply: RoutesReply = {
   routes,
   heatmap_grid: { spacing_degrees: SPACING, is_approximate: false, points },
 }
-const longReply = { ...reply, heatmap_grid: { ...reply.heatmap_grid, is_approximate: true } }
+// With both of the lines that only long trips have.
+const longReply: RoutesReply = {
+  ...reply,
+  routes: routes.map((route) => ({ ...route, arrives_after_slider: true })),
+  heatmap_grid: { ...reply.heatmap_grid, is_approximate: true },
+}
 const heatmap = madeUpHeatmapReply({ grid_points: points, checkpoints })
 
 const SIZES = [
@@ -56,11 +68,24 @@ const WIDE = { width: 1280, height: 900 }
 const ZOOMED = { scale: 4 }
 const levelAt = (digits: string, hour: number) => LEVEL_OF_DIGIT[Number(digits[hour])]
 
+const BUTTONS: [HeatmapButton, string][] = [
+  ['overall', 'Overall'],
+  ['wind', 'Wind'],
+  ['rain', 'Rain'],
+  ['snow', 'Snow'],
+]
+// One square's or circle's digits for each button.
+const digitsOf = (all: Record<HeatmapButton, string[]>, index: number) =>
+  Object.fromEntries(BUTTONS.map(([button]) => [button, all[button][index]])) as Record<
+    HeatmapButton,
+    string
+  >
+
 // 3 squares that no line or circle touches, near the middle of the map, at 3 levels.
 const squares = points
   .map((place, index) => {
-    const digits = heatmap.grid.overall[index]
-    return { place, digits, level: levelAt(digits, 0) }
+    const digits = digitsOf(heatmap.grid, index)
+    return { place, digits, level: levelAt(digits.overall, 0) }
   })
   .filter(({ place }) => degreesToLines(place) > 0.25)
   .filter(({ place: [x, y] }) => Math.abs(x + 92.2) < 1.2 && Math.abs(y - 37.5) < 1)
@@ -72,7 +97,7 @@ const circles = [9, 10, 11].map((index) => ({
     checkpoints[index].longitude - 0.02,
     checkpoints[index].latitude + 0.05,
   ] as LongitudeLatitude,
-  digits: heatmap.checkpoints.overall[index],
+  digits: digitsOf(heatmap.checkpoints, index),
   level: levelAt(heatmap.checkpoints.overall[index], 0),
   levelOnArrival: weather.routes[0].checkpoints[index].level,
 }))
@@ -81,8 +106,11 @@ const lines = [9, 10, 11].map((index) => ({
   level: weather.routes[0].checkpoints[index].level,
 }))
 
-const shapesAt = (hour: number) =>
-  [...squares, ...circles].map(({ place, digits }) => ({ place, level: levelAt(digits, hour) }))
+const shapesAt = (hour: number, button: HeatmapButton = 'overall') =>
+  [...squares, ...circles].map(({ place, digits }) => ({
+    place,
+    level: levelAt(digits[button], hour),
+  }))
 
 // The colour of each place is its level's.
 const expectLevels = (
@@ -104,9 +132,14 @@ const expectLevels = (
 const mapArea = (page: Page) => page.getByRole('region', { name: 'Map', exact: true })
 const loading = (page: Page) => mapArea(page).getByText('Loading the heatmap…')
 const slider = (page: Page) => mapArea(page).getByRole('slider', { name: 'Forecast time' })
+const buttons = (page: Page) => mapArea(page).getByRole('group', { name: 'Heatmap shows' })
+const heatmapButton = (page: Page, name: string) =>
+  buttons(page).getByRole('button', { name, exact: true })
 const alert = (page: Page) => mapArea(page).getByRole('alert')
 const approximate = (page: Page) =>
   mapArea(page).getByText('The heatmap is approximate on long trips. Zoom in for more detail.')
+const longTripNote = (page: Page) =>
+  mapArea(page).getByText('Arrives after the 48-hour forecast shown')
 const retry = (page: Page) => mapArea(page).getByRole('button', { name: 'Retry' })
 
 type Answer = { json: object; status?: number }
@@ -186,6 +219,23 @@ async function moveTo(page: Page, hour: number) {
   for (let step = 0; step < hour; step += 1) await slider(page).press('ArrowRight')
 }
 
+test('shows the truck and the colours at the same hour', async ({ page }) => {
+  await page.setViewportSize(WIDE)
+  await openTrip(page)
+  await zoomIn(page)
+  await expect(slider(page)).toBeEnabled()
+  // The truck is on none of the shapes at these hours.
+  for (const hour of [4, 24, 25, 48]) {
+    await moveTo(page, hour)
+    await expectLevels(page, shapesAt(hour))
+    const mapBox = (await map(page).boundingBox())!
+    const truck = (await mapArea(page).getByRole('img', { name: 'Truck' }).boundingBox())!
+    const { x, y } = await pixelOf(page, routes[0].truck_positions[hour], ZOOMED)
+    expect(Math.abs(truck.x + truck.width / 2 - mapBox.x - x)).toBeLessThan(1.5)
+    expect(Math.abs(truck.y + truck.height / 2 - mapBox.y - y)).toBeLessThan(1.5)
+  }
+})
+
 test('the slider changes the squares and circles, and not the lines', async ({ page }) => {
   await page.setViewportSize(WIDE)
   const { requests, send } = await openTrip(page, ['held'])
@@ -212,39 +262,116 @@ test('the slider changes the squares and circles, and not the lines', async ({ p
   expect(requests).toEqual([])
 })
 
-test('the slider leaves the tag, the open card and the results alone', async ({ page }) => {
+test('each button shows its own levels at the hour, and not on the lines', async ({ page }) => {
   await page.setViewportSize(WIDE)
-  await page.route('**/api/weather', (route) => route.fulfill({ json: madeUpRecommendedReply() }))
+  const { requests, send } = await openTrip(page, ['held'])
+  for (const [, name] of BUTTONS) await expect(heatmapButton(page, name)).toBeDisabled()
+  send()
+  await expect(slider(page)).toBeEnabled()
+  await zoomIn(page)
+  requests.length = 0
+
+  for (const hour of [0, 24]) {
+    await moveTo(page, hour)
+    // Overall last, so that it is pressed too.
+    for (const [button, name] of [...BUTTONS.slice(1), BUTTONS[0]]) {
+      await heatmapButton(page, name).click()
+      await expect(buttons(page).getByRole('button', { pressed: true })).toHaveText([name])
+      await expectLevels(page, [...shapesAt(hour, button), ...lines])
+      await expect(slider(page)).toHaveValue(String(hour))
+    }
+  }
+  // The chosen one stays chosen.
+  await heatmapButton(page, 'Overall').click()
+  await expect(heatmapButton(page, 'Overall')).toHaveAttribute('aria-pressed', 'true')
+  await expectLevels(page, [...shapesAt(24), ...lines])
+  expect(requests).toEqual([])
+})
+
+test('the chosen button is told apart by more than its colour', async ({ page }) => {
+  await openTrip(page)
+  await expect(heatmapButton(page, 'Overall')).toBeEnabled()
+  // The bold words, and the ones with a bar inside the button.
+  const marked = () =>
+    buttons(page)
+      .getByRole('button')
+      .evaluateAll((all) => {
+        const wordsWhere = (isMarked: (style: CSSStyleDeclaration) => boolean) =>
+          all.filter((one) => isMarked(getComputedStyle(one))).map((one) => one.textContent)
+        return {
+          bold: wordsWhere(({ fontWeight }) => Number(fontWeight) >= 700),
+          bar: wordsWhere(({ boxShadow }) => boxShadow.includes('inset')),
+        }
+      })
+  for (const [, name] of BUTTONS) {
+    await heatmapButton(page, name).click()
+    await expect.poll(marked).toEqual({ bold: [name], bar: [name] })
+  }
+})
+
+test('the keyboard chooses a button', async ({ page }) => {
+  await page.setViewportSize(WIDE)
   await openTrip(page)
   await expect(slider(page)).toBeEnabled()
-  const { longitude, latitude } = routes[1].checkpoints[9]
-  await tap(page, [longitude, latitude])
-  const card = mapArea(page).getByRole('group', { name: 'Route 2, Mile 450' })
-  await expect(card).toBeVisible()
-  const tag = page.locator('.maplibregl-marker', { hasText: 'Recommended' })
-  const place = await tag.boundingBox()
-  // Lists the parts of the page that change outside the slider's own.
-  await slider(page).evaluate((input) => {
-    const sliderArea = input.closest('.MuiSlider-root')!.parentElement!
-    const changed: string[] = []
-    const watcher = new MutationObserver((changes) => {
-      for (const { target } of changes) {
-        if (!sliderArea.contains(target)) changed.push((target as Element).outerHTML)
-      }
-    })
-    const everything = { attributes: true, characterData: true, childList: true, subtree: true }
-    watcher.observe(document.body, everything)
-    Object.assign(window, { changed })
-  })
+  await zoomIn(page)
+  await heatmapButton(page, 'Overall').focus()
 
-  await slider(page).press('End')
-  await expect(mapArea(page).getByText('48 h after departure')).toBeVisible()
-  await page.waitForTimeout(300)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
 
-  expect(await page.evaluate(() => (window as unknown as { changed: string[] }).changed)).toEqual([])
-  expect(await tag.boundingBox()).toEqual(place)
-  await expect(card).toBeVisible()
+  await expect(heatmapButton(page, 'Wind')).toBeFocused()
+  await expectLevels(page, [...shapesAt(0, 'wind'), ...lines])
+  await page.keyboard.press('Tab')
+  await expect(slider(page)).toBeFocused()
 })
+
+for (const control of ['the slider', 'a button']) {
+  test(`${control} leaves the tag, the open card and the results alone`, async ({ page }) => {
+    await page.setViewportSize(WIDE)
+    await page.route('**/api/weather', (route) => route.fulfill({ json: madeUpRecommendedReply() }))
+    await openTrip(page)
+    await expect(slider(page)).toBeEnabled()
+    const { longitude, latitude } = routes[1].checkpoints[9]
+    await tap(page, [longitude, latitude])
+    const card = mapArea(page).getByRole('group', { name: 'Route 2, Mile 450' })
+    await expect(card).toBeVisible()
+    const tag = page.locator('.maplibregl-marker', { hasText: 'Recommended' })
+    const place = await tag.boundingBox()
+    // Lists the parts of the page that change outside the control's own. The truck follows the
+    // slider, and not the buttons.
+    const area =
+      control === 'a button'
+        ? buttons(page)
+        : mapArea(page).locator('div:has(> .MuiSlider-root)')
+    await area.evaluate((controlArea, isTruckMoving) => {
+      const changed: string[] = []
+      const watcher = new MutationObserver((changes) => {
+        for (const { target } of changes) {
+          const isTruck = (target as Element).ariaLabel === 'Truck'
+          if (controlArea.contains(target) || (isTruck && isTruckMoving)) continue
+          changed.push((target as Element).outerHTML)
+        }
+      })
+      const everything = { attributes: true, characterData: true, childList: true, subtree: true }
+      watcher.observe(document.body, everything)
+      Object.assign(window, { changed })
+    }, control === 'the slider')
+
+    if (control === 'a button') {
+      await heatmapButton(page, 'Snow').click()
+      await expect(heatmapButton(page, 'Snow')).toHaveAttribute('aria-pressed', 'true')
+    } else {
+      await slider(page).press('End')
+      await expect(mapArea(page).getByText('48 h after departure')).toBeVisible()
+    }
+    await page.waitForTimeout(300)
+
+    const changed = await page.evaluate(() => (window as unknown as { changed: string[] }).changed)
+    expect(changed).toEqual([])
+    expect(await tag.boundingBox()).toEqual(place)
+    await expect(card).toBeVisible()
+  })
+}
 
 test('draws the heatmap when the background is blocked', async ({ page, background }) => {
   background.style = failing
@@ -296,9 +423,11 @@ test('keeps the colours when the graphics are lost and come back', async ({ page
 
 test('drops the heatmap with a new search, and asks for one more', async ({ page }) => {
   await page.setViewportSize(WIDE)
-  const { requests } = await openTrip(page, [{ json: heatmap }, 'held'])
+  const { requests, send } = await openTrip(page, [{ json: heatmap }, 'held'])
   await zoomIn(page)
   await expectLevels(page, squares)
+  await heatmapButton(page, 'Rain').click()
+  await expectLevels(page, shapesAt(0, 'rain'))
 
   await page.getByRole('button', { name: 'Plan', exact: true }).click()
 
@@ -306,6 +435,10 @@ test('drops the heatmap with a new search, and asks for one more', async ({ page
   await expect(map(page)).toBeVisible()
   await zoomIn(page)
   await expectLevels(page, [...squares.map(({ place }) => ({ place })), ...lines])
+  await expect(buttons(page).getByRole('button', { pressed: true })).toHaveText(['Overall'])
+  await expect(heatmapButton(page, 'Rain')).toBeDisabled()
+  send()
+  await expectLevels(page, [...shapesAt(0), ...lines])
   const oneSearch = ['/api/routes', '/api/weather', '/api/heatmap']
   expect(requests).toEqual([...oneSearch, ...oneSearch])
 })
@@ -384,7 +517,7 @@ for (const size of SIZES) {
 }
 
 for (const size of SIZES) {
-  test(`the slider fits, and moves nothing, at ${size.width} px`, async ({ page }) => {
+  test(`the buttons and slider fit, and move nothing, at ${size.width} px`, async ({ page }) => {
     await page.setViewportSize(size)
     await openTrip(page, [], longReply)
     await expect(slider(page)).toBeEnabled()
@@ -394,12 +527,13 @@ for (const size of SIZES) {
     const boxOf = async (part: Locator) => (await part.boundingBox())!
     let before: unknown
 
-    for (const [key, hour] of [
-      ['Home', 0],
-      ['ArrowRight', 1],
-      ['End', 48],
+    for (const [key, hour, name] of [
+      ['Home', 0, 'Overall'],
+      ['ArrowRight', 1, 'Wind'],
+      ['End', 48, 'Snow'],
     ] as const) {
       await slider(page).press(key)
+      await heatmapButton(page, name).click()
       const texts = [
         mapArea(page).getByText('2:20 PM CST').or(mapArea(page).getByText('3:20 PM CST')),
         mapArea(page).getByText(`${hour} h after departure`, { exact: true }),
@@ -411,10 +545,12 @@ for (const size of SIZES) {
       // From the top down.
       const rows = [
         [map(page)],
+        BUTTONS.map(([, word]) => heatmapButton(page, word)),
         texts,
         [rail],
         labels,
         [page.getByRole('group', { name: 'Risk levels' })],
+        [longTripNote(page)],
         [approximate(page)],
         [page.getByText('Weather data by Open-Meteo.com')],
       ]
@@ -428,6 +564,12 @@ for (const size of SIZES) {
         expect(x).toBeGreaterThanOrEqual(0)
         expect(x + width).toBeLessThanOrEqual(size.width)
       }
+      // One row of buttons, with room for a finger on each.
+      expect(new Set(boxes[1].map(({ y }) => y)).size).toBe(1)
+      for (const { width, height } of boxes[1]) {
+        expect(width).toBeGreaterThanOrEqual(44)
+        expect(height).toBeGreaterThanOrEqual(44)
+      }
       // Room for a finger, and for the ring around the thumb while it is held.
       expect((await boxOf(rail)).height).toBeGreaterThanOrEqual(44)
       const { x, width } = await boxOf(thumb)
@@ -435,7 +577,8 @@ for (const size of SIZES) {
       expect(x + width).toBeLessThanOrEqual(size.width - 14)
       expect(await overflowPx(page)).toBe(0)
 
-      const places = await Promise.all([map(page), rail, page.getByRole('radiogroup')].map(boxOf))
+      const parts = [map(page), ...rows[1], rail, page.getByRole('radiogroup')]
+      const places = await Promise.all(parts.map(boxOf))
       before ??= places
       expect(places).toEqual(before)
     }
@@ -456,26 +599,71 @@ for (const size of [
     expect((await map(page).boundingBox())!.height).toBeGreaterThanOrEqual(270)
 
     await page.evaluate(() => window.scrollTo(0, 200))
-    await expect(mapArea(page).locator('.MuiSlider-root')).toBeInViewport({ ratio: 1 })
-    await expect(page.getByText('Weather data by Open-Meteo.com')).toBeInViewport({ ratio: 1 })
+    const credit = page.getByText('Weather data by Open-Meteo.com')
+    for (const part of [buttons(page), mapArea(page).locator('.MuiSlider-root'), credit]) {
+      await expect(part).toBeInViewport({ ratio: 1 })
+    }
   })
 }
 
-// The map column stays in view here, so anything past the screen's bottom could never be reached.
-test('everything under the map can be reached with both failures at 900 x 600 px', async ({
-  page,
-  background,
-}) => {
-  background.style = failing
-  await page.setViewportSize({ width: 900, height: 600 })
-  await openTrip(page, [{ json: { ...BUSY, retry_text: 'Try again in about 40 minutes' } }])
-  await expect(retry(page)).toHaveCount(2)
-  const credit = page.getByText('Weather data by Open-Meteo.com')
-  for (const part of [retry(page).first(), retry(page).last(), credit]) {
-    await part.scrollIntoViewIfNeeded()
-    await expect(part).toBeInViewport({ ratio: 1 })
-  }
-})
+// A little below and just above the heights where the map starts to stay in view, which are 20 px more
+// with the line for a trip longer than the slider.
+for (const { width, height, isTooLong } of [
+  { width: 900, height: 630, isTooLong: false },
+  { width: 900, height: 641, isTooLong: false },
+  { width: 1200, height: 585, isTooLong: false },
+  { width: 1200, height: 591, isTooLong: false },
+  { width: 900, height: 650, isTooLong: true },
+  { width: 900, height: 661, isTooLong: true },
+  { width: 1200, height: 605, isTooLong: true },
+  { width: 1200, height: 611, isTooLong: true },
+]) {
+  test(`a message leaves the map room for a card at ${width} x ${height} px${isTooLong ? ', on a trip longer than the slider' : ''}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    const busy = { json: { ...BUSY, retry_text: 'Try again in about 40 minutes' } }
+    await openTrip(page, [busy], isTooLong ? longReply : { ...longReply, routes })
+    await expect(retry(page)).toHaveCount(1)
+    await expect(longTripNote(page)).toHaveCount(isTooLong ? 1 : 0)
+    // Less than this, and the longest card covers its own circle.
+    expect((await map(page).boundingBox())!.height).toBeGreaterThanOrEqual(242)
+  })
+}
+
+// Above those heights the map column stays in view, so anything past the screen's bottom could never
+// be reached.
+for (const size of [
+  ...SIZES,
+  { width: 900, height: 660 },
+  { width: 900, height: 661 },
+  { width: 1200, height: 610 },
+  { width: 1200, height: 611 },
+]) {
+  test(`everything under the map can be reached with both failures at ${size.width} x ${size.height} px`, async ({
+    page,
+    background,
+  }) => {
+    background.style = failing
+    await page.setViewportSize(size)
+    const busy = { json: { ...BUSY, retry_text: 'Try again in about 40 minutes' } }
+    await openTrip(page, [busy], longReply)
+    await expect(retry(page)).toHaveCount(2)
+    for (const part of [
+      buttons(page),
+      mapArea(page).locator('.MuiSlider-root'),
+      page.getByRole('group', { name: 'Risk levels' }),
+      longTripNote(page),
+      retry(page).first(),
+      retry(page).last(),
+      page.getByText('Weather data by Open-Meteo.com'),
+    ]) {
+      await part.scrollIntoViewIfNeeded()
+      // All of it, but for a rounding.
+      await expect(part).toBeInViewport({ ratio: 0.99 })
+    }
+  })
+}
 
 // Here the longest texts just don't fit side by side, and the others do.
 test('the slider keeps its height at every hour', async ({ page }) => {

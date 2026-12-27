@@ -316,17 +316,9 @@ for (const size of [
     const places = routes.flatMap(({ checkpoints }) =>
       checkpoints.map(({ longitude, latitude }): LongitudeLatitude => [longitude, latitude]),
     )
-    let openedCount = 0
     for (const [index, place] of places.entries()) {
-      const tapAt = await pixelOf(page, place)
-      const credits = await box(attribution)
-      const canvas = await box(map(page))
       // Off the circle's middle, as a thumb is.
       const off = index % 2 ? 9 : -9
-      const [tapX, tapY] = [canvas.x + tapAt.x, canvas.y + tapAt.y + off]
-      // On the smallest phone, the map's own credits take two lines and lie over the start.
-      if (tapX > credits.x && tapY > credits.y) continue
-      openedCount += 1
       await tap(page, place, { y: off })
       const open = cards(page)
       await expect(open).toContainText(longestAt(size))
@@ -352,7 +344,6 @@ for (const size of [
       expect(button.width).toBeGreaterThanOrEqual(44)
       await close(page).click()
     }
-    expect(openedCount).toBeGreaterThanOrEqual(places.length - routes.length)
     expect(await overflowPx(page)).toBe(0)
   })
 }

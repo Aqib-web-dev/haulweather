@@ -119,6 +119,12 @@ function madeUpRoute(number: number): TruckRoute {
 
   const restMile = (DRIVING_BEFORE_REST_SECONDS / drivingSeconds) * distanceMiles
   const [restLongitude, restLatitude] = placeAt(restMile)
+
+  const truckPositions = Array.from({ length: 49 }, (_, hour) => {
+    const seconds = hour * HOUR_SECONDS
+    const driven = Math.max(Math.min(seconds, DRIVING_BEFORE_REST_SECONDS), seconds - REST_SECONDS)
+    return placeAt(Math.min(driven / drivingSeconds, 1) * distanceMiles)
+  })
   return {
     id: `route-${number}`,
     name: `Route ${number}`,
@@ -137,6 +143,8 @@ function madeUpRoute(number: number): TruckRoute {
         start_at: utcText(DEPART_AT_MS + DRIVING_BEFORE_REST_SECONDS * 1000),
       },
     ],
+    truck_positions: truckPositions,
+    arrives_after_slider: false,
   }
 }
 
@@ -363,7 +371,8 @@ export function madeUpWeatherReply(routes: { id: string; checkpoints: unknown[] 
 
 // The finished heatmap for these places. The levels take turns from place to place and from hour to
 // hour, and move on by one more each day, so that hours 0, 24 and 48 differ. No checkpoint of the
-// first route starts with its level on arrival.
+// first route starts with its level on arrival. The four buttons differ at every place and hour, so
+// here Overall isn't the worst of the other three.
 export function madeUpHeatmapReply(sent: {
   grid_points: unknown[]
   checkpoints: unknown[]
@@ -372,10 +381,19 @@ export function madeUpHeatmapReply(sent: {
     Array.from({ length: 49 }, (_, hour) => (first + hour + Math.floor(hour / 24)) % 6).join(
       '',
     )
+  const byButton = (places: unknown[], first: number) => {
+    const startingAt = (level: number) => places.map((_place, index) => digits(index + level))
+    return {
+      overall: startingAt(first),
+      wind: startingAt(first + 1),
+      rain: startingAt(first + 2),
+      snow: startingAt(first + 4),
+    }
+  }
   return {
     status: 'done',
-    grid: { overall: sent.grid_points.map((_point, index) => digits(index)) },
-    checkpoints: { overall: sent.checkpoints.map((_point, index) => digits(index + 3)) },
+    grid: byButton(sent.grid_points, 0),
+    checkpoints: byButton(sent.checkpoints, 3),
   }
 }
 

@@ -1,5 +1,6 @@
 import { madeUpTrip } from '../../api/madeUpReplies'
 import {
+  chooseHeatmapButton,
   clearTrip,
   closeCheckpoint,
   moveSlider,
@@ -43,6 +44,19 @@ test("the slider's hour stays with its search, and the next one starts at the de
 
   expect(reducer(moved, startSearch(madeUpTrip)).sliderHour).toBe(0)
   expect(reducer(moved, clearTrip()).sliderHour).toBe(0)
+})
+
+test('the heatmap opens on Overall, and each search goes back to it', () => {
+  expect(searching.heatmapButton).toBe('overall')
+  const atHour24 = reducer(opened, moveSlider(24))
+  const chosen = reducer(atHour24, chooseHeatmapButton('rain'))
+  // The slider's hour and the open card stay.
+  expect(chosen).toEqual({ ...atHour24, heatmapButton: 'rain' })
+  expect(reducer(chosen, moveSlider(30)).heatmapButton).toBe('rain')
+  expect(reducer(chosen, selectRoute('route-1')).heatmapButton).toBe('rain')
+
+  expect(reducer(chosen, startSearch(madeUpTrip)).heatmapButton).toBe('overall')
+  expect(reducer(chosen, clearTrip()).heatmapButton).toBe('overall')
 })
 
 test('a search after Cancel gets a new number, so it never shows the cancelled one', () => {

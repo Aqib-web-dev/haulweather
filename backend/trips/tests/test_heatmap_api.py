@@ -65,8 +65,8 @@ class DoneTests(HeatmapApiCase):
         self.forecasts = {
             41.0: weather(gusts=[30]),
             42.0: weather(gusts=[10, 40]),
-            43.5: weather(rain=[0.6]),
-            44.5: weather(snow=[None]),
+            43.5: weather(gusts=[30], rain=[0.6]),
+            44.5: weather(snow=[None, 0.7]),
         }
 
         reply = self.ask_heatmap_done(
@@ -78,8 +78,18 @@ class DoneTests(HeatmapApiCase):
             reply,
             {
                 "status": "done",
-                "grid": {"overall": ["13" + "1" * 47, "2" + "1" * 48]},
-                "checkpoints": {"overall": ["0" + "1" * 48, "4" + "1" * 48]},
+                "grid": {
+                    "overall": ["13" + "1" * 47, "2" + "1" * 48],
+                    "wind": ["13" + "1" * 47, "2" + "1" * 48],
+                    "rain": [CALM, CALM],
+                    "snow": [CALM, CALM],
+                },
+                "checkpoints": {
+                    "overall": ["02" + "1" * 47, "4" + "1" * 48],
+                    "wind": [CALM, "2" + "1" * 48],
+                    "rain": [CALM, "4" + "1" * 48],
+                    "snow": ["02" + "1" * 47, CALM],
+                },
             },
         )
         self.assertEqual(self.sizes, [4])

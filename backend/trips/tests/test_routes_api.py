@@ -381,6 +381,8 @@ class RoutesReplyTests(RoutesApiCase):
                     )
                 ],
                 "rests": [],
+                "truck_positions": [[-100, 40], [-99, 40], *[[-98, 40]] * 47],
+                "arrives_after_slider": False,
             },
         )
         self.assertEqual((second["id"], second["name"]), ("route-2", "Route 2"))
@@ -395,6 +397,7 @@ class RoutesReplyTests(RoutesApiCase):
             rest,
             {"latitude": 40.4, "longitude": -98.1667, "start_at": "2026-12-29T07:20:00Z"},
         )
+        self.assertEqual(third["truck_positions"][11:22], [[-98.1667, 40.4]] * 11)
 
         self.assertEqual((grid["spacing_degrees"], grid["is_approximate"]), (0.2, False))
         self.assertIn([-99.8, 40.6], grid["points"])  # longitude first
@@ -418,6 +421,16 @@ class RoutesReplyTests(RoutesApiCase):
         self.assertEqual(route["total_text"], "71.4 h total")
         self.assertEqual(route["checkpoints"][-1]["mile_text"], "Mile 2,790")
         self.assertEqual(len(route["rests"]), 3)
+
+    def test_whether_the_trip_ends_after_the_slider(self):
+        # Each has two rests, 20 hours in all.
+        for hours, is_after in [(27.9, False), (28, False), (28.1, True)]:
+            with self.subTest(total_hours=hours + 20):
+                self.tomtom_gives(road(hours=hours))
+
+                (route,) = self.plan().json()["routes"]
+
+                self.assertIs(route["arrives_after_slider"], is_after)
 
     def test_very_short_routes(self):
         for miles, text in [(0.4, "<1 mile"), (1.2, "1 mile"), (1.6, "2 miles")]:
@@ -557,6 +570,9 @@ class BackupsReplyTests(RoutesApiCase):
         self.assertEqual(
             [stop["arrive_at"] for stop in route["checkpoints"]][::4],
             ["2026-12-28T20:20:00Z", "2026-12-28T21:50:00Z"],
+        )
+        self.assertEqual(
+            route["truck_positions"], [[-100, 40.8], [-98.6667, 40.8], *[[-98, 40.8]] * 47]
         )
         self.assertEqual(
             reply["extra_time_texts"],

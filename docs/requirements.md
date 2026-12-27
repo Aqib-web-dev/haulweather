@@ -119,9 +119,9 @@ Tick an item only after its proof has been run and the result shown.
 These are part of the build, not optional. Build them after the assignment's own
 requirements. Ask before adding any other extras.
 
-- [ ] **ADD-1** Switch the heatmap between Overall, Wind, Rain and Snow, after HEAT-1 and HEAT-2 work. (Q20)
+- [x] **ADD-1** Switch the heatmap between Overall, Wind, Rain and Snow, after HEAT-1 and HEAT-2 work. (Q20)
   - Proof: unit test that Overall is the worst of the three and that 40 mph gusts with a 45,000 lb load is Severe in both Wind and Overall, unit tests for missing readings, a test that switching makes no network calls, and a 375 px screenshot showing the buttons in one row and the legend.
-- [ ] **ADD-2** A truck marker shows where the truck would be on the selected route at the slider's hour, after HEAT-1 and HEAT-2 work. (Q22)
+- [x] **ADD-2** A truck marker shows where the truck would be on the selected route at the slider's hour, after HEAT-1 and HEAT-2 work. (Q22)
   - Proof: unit tests of its position before departure, partway and after arrival, and that it does not move during a rest that falls between two checkpoints, a test that it uses the same time as the heatmap, and a test that moving the slider makes no network calls.
 
 ## Decisions

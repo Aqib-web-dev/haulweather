@@ -4,7 +4,7 @@ from datetime import datetime
 from itertools import pairwise
 from math import ceil, cos, floor, radians
 
-from trips.services.risk import Forecast
+from trips.services.risk import Forecast, Level
 from trips.services.routes import (
     MILES_PER_DEGREE,
     Point,
@@ -26,6 +26,8 @@ POINTS_PER_DEGREE = 5
 type Place = tuple[int, int]
 
 SLIDER_HOURS = 48
+# Turns each level's number into its digit. `str` on every level takes seven times as long.
+DIGITS = bytes.maketrans(bytes(Level), b"012345")
 
 
 def _miles_to_piece(point: Point, start: Point, end: Point) -> float:
@@ -109,6 +111,10 @@ def grid_points(
     ]
 
 
-def level_digits(forecast: Forecast, depart_at: datetime, load_lb: int) -> str:
-    """One digit for each hour of the slider, from the departure on: the number of the `Level`."""
-    return "".join(map(str, forecast.levels_from(depart_at, SLIDER_HOURS + 1, load_lb)))
+def level_digits(forecast: Forecast, depart_at: datetime, load_lb: int) -> dict[str, str]:
+    """For each heatmap button, one digit for each hour of the slider, from the departure on.
+
+    A digit is the number of the `Level`.
+    """
+    levels = forecast.levels_from(depart_at, SLIDER_HOURS + 1, load_lb)
+    return {button: bytes(each).translate(DIGITS).decode() for button, each in levels.items()}

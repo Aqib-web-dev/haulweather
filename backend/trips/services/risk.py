@@ -72,17 +72,20 @@ class Forecast:
         (rain_in,) = self._all_rain(first, 1)
         return Readings(gust_mph, wind_mph, rain_in, snow_in)
 
-    def levels_from(self, moment: datetime, hours: int, load_lb: int) -> list[Level]:
-        """`level_with_load` of `readings_at`, for the moment and every hour after it.
+    def levels_from(self, moment: datetime, hours: int, load_lb: int) -> dict[str, list[Level]]:
+        """The levels of `readings_at`, for the moment and every hour after it.
+
+        `overall` is `level_with_load`. `wind`, `rain` and `snow` are the three it is made from.
 
         The heatmap needs 49 hours for each of over a thousand places, so this works through one
         kind of reading at a time and makes no `Readings`, which takes less than half the time.
         """
         first = self._hour_at(moment)
         wind = [wind_level(gust, load_lb) for gust in _as_sent(self.gust_mph, first, hours)]
-        rain = map(rain_level, self._all_rain(first, hours))
-        snow = map(snow_level, _as_sent(self.snow_in, first, hours))
-        return list(map(overall_level, wind, rain, snow, strict=True))
+        rain = [rain_level(each) for each in self._all_rain(first, hours)]
+        snow = [snow_level(each) for each in _as_sent(self.snow_in, first, hours)]
+        overall = list(map(overall_level, wind, rain, snow, strict=True))
+        return {"overall": overall, "wind": wind, "rain": rain, "snow": snow}
 
     def _hour_at(self, moment: datetime) -> int:
         return ceil((moment - self.start_at) / timedelta(hours=1))

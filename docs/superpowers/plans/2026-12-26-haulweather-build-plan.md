@@ -34,6 +34,13 @@ Use superpowers:subagent-driven-development, one feature at a time. **Where this
 
 Anything else still needs a yes: the browser testing commit, any later push, and everything in Feature 9.
 
+**Changed by the owner on 27 December 2026: fewer repeated checks.** Quality and the assignment's requirements stay the same.
+
+- One review for each feature, not two for each task. Tests that have passed are not run again until the full check.
+- Tasks 8.1 to 8.3 and B.3 are built together, while Task 8.4 reviews the whole app.
+- In Browser testing, only what automated tests can't prove is done by hand: real trips, real weather and how it looks. A case that an automated test proves is recorded as "covered by" that test, not as passed by hand.
+- Browser testing follows Feature 8 without waiting, in the same session.
+
 **Between stops**
 
 - Save anything marked "for the report" in section 6, with what was seen and the command that makes it again.
@@ -935,27 +942,27 @@ Keep the test app, the test repository and the Worker secret as they are until T
 
 ### Task 7.1: Condition buttons
 
-**Files:** Create `frontend/src/features/heatmap/HeatmapButtons.tsx`. Modify `backend/trips/services/heatmap.py`, `backend/trips/services/risk.py`, `backend/trips/replies.py`, `backend/trips/tests/test_heatmap.py`, `backend/trips/tests/test_heatmap_api.py`, `frontend/src/api/tripApi.ts`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/features/trip/tripSlice.ts` (add `heatmapButton`), `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`. Test: `frontend/src/features/heatmap/HeatmapButtons.test.tsx`, `frontend/e2e/heatmap.spec.ts`.
+**Files:** Create `frontend/src/features/heatmap/HeatmapButtons.tsx`. Modify `backend/trips/services/heatmap.py`, `backend/trips/services/risk.py`, `backend/trips/replies.py`, `backend/trips/tests/test_heatmap.py`, `backend/trips/tests/test_heatmap_api.py`, `frontend/src/api/tripApi.ts`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/features/trip/tripSlice.ts` (add `heatmapButton`), `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`, the tests next to those last three, `frontend/src/app/App.test.tsx`, `frontend/e2e/map.spec.ts`. Test: `frontend/src/features/heatmap/HeatmapButtons.test.tsx`, `frontend/e2e/heatmap.spec.ts`.
 
 - `level_digits` now returns `{overall, wind, rain, snow}`. Wind includes the load rules.
 - Buttons Overall, Wind, Rain and Snow in one row, starting on Overall, off until the heatmap is ready.
 
-- [ ] Back end tests first: Overall is the worst of the three. 40 mph with 45,000 lb is Severe in Wind and Overall. Wind missing with Low rain: Overall and Wind are Unknown and Rain is Low. Wind missing with 1.2 in/hr of rain: Overall is No Travel.
-- [ ] Page tests first: each button shows its own levels at the slider's hour, sends no request, and changes nothing else. A 375 px screenshot shows one row and the legend.
-- [ ] Run BE-TEST `trips`, FE-TEST and `npm run e2e`, see the new tests fail, write the code, see them pass.
-- [ ] For the report: a 375 px screenshot of each button pressed. Finish this before starting Task 7.2.
+- [x] Back end tests first: Overall is the worst of the three. 40 mph with 45,000 lb is Severe in Wind and Overall. Wind missing with Low rain: Overall and Wind are Unknown and Rain is Low. Wind missing with 1.2 in/hr of rain: Overall is No Travel.
+- [x] Page tests first: each button shows its own levels at the slider's hour, sends no request, and changes nothing else. A 375 px screenshot shows one row and the legend.
+- [x] Run BE-TEST `trips`, FE-TEST and `npm run e2e`, see the new tests fail, write the code, see them pass.
+- [x] For the report: a 375 px screenshot of each button pressed. Finish this before starting Task 7.2.
 
 ### Task 7.2: Truck marker
 
-**Files:** Modify `backend/trips/services/checkpoints.py`, `backend/trips/tests/test_checkpoints.py`, `backend/trips/replies.py`, `backend/trips/tests/test_routes_api.py`, `frontend/src/api/tripApi.ts`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`. Test: `frontend/e2e/truckMarker.spec.ts`.
+**Files:** Create `frontend/src/features/map/truckMarker.ts`. Modify `backend/trips/services/checkpoints.py`, `backend/trips/tests/test_checkpoints.py`, `backend/trips/replies.py`, `backend/trips/tests/test_routes_api.py`, `frontend/src/api/tripApi.ts`, `frontend/src/api/madeUpReplies.ts`, `frontend/src/features/map/TripMap.tsx`, `frontend/src/features/map/MapArea.tsx`, the tests next to those last two, `frontend/src/features/trip/tripSlice.ts` (a comment). Test: `frontend/e2e/truckMarker.spec.ts`, `frontend/e2e/heatmap.spec.ts`, `frontend/e2e/checkpointCard.spec.ts`, `frontend/e2e/mapPicture.ts`.
 
 - `truck_positions(route, rests, depart_at) -> list[[longitude, latitude]]`: 49 places. Uses TomTom's own times, and stays at a rest's place for 10 hours.
 - Both routes replies get `truck_positions` and `arrives_after_slider`. The marker sits above everything else on the map.
 - When the trip is longer than 48 hours: "Arrives after the 48-hour forecast shown".
 
-- [ ] Back end tests first: hour 0 is the start. Partway matches the driving time. After arrival it stays at the destination. A rest between two checkpoints gives the same place at its start, middle and end. 47.9 h and 48.1 h set `arrives_after_slider` correctly.
-- [ ] Page tests first: the marker is at `truck_positions[sliderHour]` of the selected route, the same hour as the heatmap. It moves with no request. Choosing another route moves it.
-- [ ] Run BE-TEST `trips` and `npm run e2e`, see the new tests fail, write the code, see them pass.
+- [x] Back end tests first: hour 0 is the start. Partway matches the driving time. After arrival it stays at the destination. A rest between two checkpoints gives the same place at its start, middle and end. 47.9 h and 48.1 h set `arrives_after_slider` correctly.
+- [x] Page tests first: the marker is at `truck_positions[sliderHour]` of the selected route, the same hour as the heatmap. It moves with no request. Choosing another route moves it.
+- [x] Run BE-TEST `trips` and `npm run e2e`, see the new tests fail, write the code, see them pass.
 
 ### How to check it (in Browser testing)
 
@@ -964,8 +971,8 @@ Keep the test app, the test repository and the Worker secret as they are until T
 3. Plan Los Angeles to New York. The truck should stop for 10 steps after 11 hours, and the message about 48 hours should show.
 4. Select another route. The truck should jump to it.
 
-- [ ] Repeat the timing in Task 4.0.
-- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add heatmap conditions and the truck marker`.
+- [x] Repeat the timing in Task 4.0.
+- [x] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add heatmap conditions and the truck marker`.
 
 ---
 
@@ -1218,8 +1225,12 @@ The notes from Run 1 were cleared after Stop 1. They are in this file at commit 
   | Task 6.1, simple | 10 miles, 857 of them | 0.367 s | 0.261 s | 0.433 s | 1.061 s | 14.6 s |
   | Task 6.1, faster | 25 miles, 345 of them | 0.242 s | 0.075 s | 0.195 s | 0.512 s | 7.1 s |
   | Task 6.1, faster | 10 miles, 857 of them | 0.213 s | 0.206 s | 0.236 s | 0.655 s | 9.0 s |
+  | Task 7.1 | 25 miles, 345 of them | 0.236 s | 0.075 s | 0.193 s | 0.504 s | 7.0 s |
+  | Task 7.1 | 10 miles, 857 of them | 0.211 s | 0.206 s | 0.235 s | 0.652 s | 9.0 s |
+  | Task 7.2 | 25 miles, 345 of them | 0.258 s | 0.076 s | 0.196 s | 0.530 s | 7.3 s |
+  | Task 7.2 | 10 miles, 857 of them | 0.210 s | 0.205 s | 0.235 s | 0.650 s | 9.0 s |
 
-  Each row is a middle run, of 3 for the simple version and 6 for the faster one. The faster version's estimates were 7.0 to 7.5 s at 25 miles. At 10 miles five were 9.0 to 9.1 s, and one was 9.9 s, when the Mac was probably busy. The review also had one run of 9.9 s in 3. So the room left at 10 miles is about 1 s on Render, or 0.07 s on the Mac. A trial of Feature 7's wind, rain and snow levels added about 0.01 s on the Mac.
+  Each Task 6.1 row is a middle run, of 3 for the simple version and 6 for the faster one. The Task 7.1 rows are the last of 3 runs, and all 3 gave 7.0 s and 9.0 s. Just before that task the runs gave 7.0 to 7.6 s and 9.0 to 9.2 s. Its first version gave 9.2 to 9.6 s at 10 miles, so the levels are now turned into digits a faster way, with the same results. The Task 7.2 rows are the last of 3 runs, which gave 6.9 to 7.3 s and 9.0 to 9.2 s. Just before that task, 3 runs gave 6.9 to 7.0 s and 8.9 to 9.0 s. The faster version's estimates were 7.0 to 7.5 s at 25 miles. At 10 miles five were 9.0 to 9.1 s, and one was 9.9 s, when the Mac was probably busy. The review also had one run of 9.9 s in 3. So the room left at 10 miles is about 1 s on Render, or 0.07 s on the Mac. A trial of Feature 7's wind, rain and snow levels added about 0.01 s on the Mac.
 
   These times leave out reading TomTom's reply, which the log counts as waiting: about 0.06 s on the Mac, or 0.9 s on Render by estimate. With it, the 10-mile trip comes to about 9.9 to 10.7 s of real work on Render, by estimate.
 
@@ -1233,5 +1244,7 @@ The notes from Run 1 were cleared after Stop 1. They are in this file at commit 
   | 48 hours in 1 second | Every shape changes each hour | 45 to 49 | 0.140 to 0.167 s |
 
   Q23's targets are 50 frames a second and 0.1 s. A normal drag over moving storms meets both. The very fast drag has a few updates over 0.1 s: 3 to 13 of about 114 to 162 a run, over both kinds of weather. Another way of measuring, before the thumb was fixed and without waiting for the graphics, gave 0.047 s at most with storms. Weather where every shape changes each hour isn't real. Task 8.3 measures this again.
-- **A small screen limit.** In a window about 900 px wide and 581 to 636 px tall, with both the heatmap's and the background's errors showing, the longest cards cover their own circle. Everything can still be reached.
+- **Button speed (Task 7.1).** Measured like the slider, from the finger leaving the button to the graphics finishing. In 6 runs of 16 presses, half with moving storms and half with every shape changing, the middle press took 0.047 to 0.051 s. The first press was the slowest each time, at 0.076 to 0.086 s. Material UI's ripple had held that first press back to 0.13 to 0.17 s, so it is off for these buttons. Later reviews measured the first press at 0.060 to 0.099 s in quiet runs, depending on the weather and on how the trip was started, and up to 0.105 s while other tests were loading the Mac. The other presses took about 0.05 s. Dragging the slider is as fast as before the buttons, measured in turns on the old and new pages.
+- **Slider speed with the truck (Task 7.2).** The old and new pages were measured in turns, 3 rounds each, with the processor slowed 6 times. In a normal drag over moving storms, the middle update took 0.051 to 0.054 s with the truck and 0.050 to 0.053 s without. The slowest took 0.067 s and 0.066 s, and both pages drew 58 to 60 frames a second. With every shape changing each hour, a normal drag's middle update took 0.067 to 0.069 s with the truck and 0.066 s without. In a very fast drag with every shape changing, the truck costs a little: 0.085 to 0.094 s against 0.077 to 0.088 s, and 20 to 35 of about 104 updates took over 0.1 s, against 3 to 22 of about 113. The review measured that drag at about 0.088 s before and 0.092 s now, the cost of one more element over a map that is being redrawn.
+- **A small screen limit.** With both the heatmap's and the background's errors showing, the longest cards cover their own circle in some low windows: 900 to 1199 px wide and 641 to about 700 px tall (less as it gets wider), or 1200 px wide and 591 to 648 px tall. For a trip longer than the slider, whose line takes 20 px, both ranges are 20 px higher. Everything can still be reached. With one error or none, no card does.
 - **MapLibre leaves out line pieces under about a third of a pixel.** On a 320 px phone a made-up coast-to-coast trip lost its route lines. `tolerance: 0` in `mapLayers.ts` fixed it.

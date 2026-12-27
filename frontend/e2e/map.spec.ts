@@ -302,6 +302,8 @@ for (const { device, from, to } of [
 
   for (const { what, move, moved } of driversMoves) {
     test(`keeps the view the driver ${what} when a ${device} is turned`, async ({ page }) => {
+      // Zoomed out on a small map, the heatmap's squares would hide which line is widest.
+      await page.route('**/api/heatmap', () => {})
       await page.setViewportSize(from)
       await openTrip(page)
       await expectView(page, firstView)

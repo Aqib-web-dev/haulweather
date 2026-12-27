@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import type { Place } from '../../api/tripApi'
+import type { HeatmapButton, Place } from '../../api/tripApi'
 
 export type Trip = {
   origin: Place
@@ -20,8 +20,10 @@ type TripState = {
   selectedRouteId: string | null
   // The one whose card is open. Always the selected route's.
   openCheckpoint: CheckpointPlace | null
-  // Hours after departure, 0 to 48. Only the heatmap follows it.
+  // Hours after departure, 0 to 48. Only the heatmap and the truck on the map follow it.
   sliderHour: number
+  // Which levels the heatmap shows. Nothing else follows it.
+  heatmapButton: HeatmapButton
 }
 
 const initialState: TripState = {
@@ -30,6 +32,7 @@ const initialState: TripState = {
   selectedRouteId: null,
   openCheckpoint: null,
   sliderHour: 0,
+  heatmapButton: 'overall',
 }
 
 export const tripSlice = createSlice({
@@ -57,6 +60,9 @@ export const tripSlice = createSlice({
     moveSlider(state, action: PayloadAction<number>) {
       state.sliderHour = action.payload
     },
+    chooseHeatmapButton(state, action: PayloadAction<HeatmapButton>) {
+      state.heatmapButton = action.payload
+    },
   },
 })
 
@@ -67,4 +73,5 @@ export const {
   openCheckpoint,
   closeCheckpoint,
   moveSlider,
+  chooseHeatmapButton,
 } = tripSlice.actions

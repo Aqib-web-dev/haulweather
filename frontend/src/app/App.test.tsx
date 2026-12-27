@@ -331,7 +331,7 @@ test('keeps the routes when the weather is busy, and Retry asks only for the wea
   expect(sent).toHaveLength(2)
 })
 
-test('moving the slider draws nothing else again, and sends nothing', async () => {
+test('moving the slider or pressing a button draws nothing else again, and sends nothing', async () => {
   weatherReplies = [madeUpRecommendedReply()]
   await planTrip()
   await sent[0].answer(madeUpRoutesReply(3))
@@ -352,10 +352,18 @@ test('moving the slider draws nothing else again, and sends nothing', async () =
   await wait(100)
 
   screen.getByText('48 h after departure', { ignore: 'li *' })
-  expect(useTripSearch).not.toHaveBeenCalled()
   const sliderArea = slider.closest('.MuiSlider-root')!.parentElement!
   expect(changed.length).toBeGreaterThan(0)
   expect(changed.filter((node) => !sliderArea.contains(node))).toEqual([])
+
+  changed.length = 0
+  for (const name of ['Wind', 'Rain', 'Snow']) click(name)
+  await wait(100)
+
+  const buttons = screen.getByRole('group', { name: 'Heatmap shows' })
+  expect(changed.length).toBeGreaterThan(0)
+  expect(changed.filter((node) => !buttons.contains(node))).toEqual([])
+  expect(useTripSearch).not.toHaveBeenCalled()
   expect(fetched).not.toHaveBeenCalled()
   watcher.disconnect()
 })

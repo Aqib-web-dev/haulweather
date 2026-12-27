@@ -42,6 +42,10 @@ export type TruckRoute = {
   total_text: string
   checkpoints: Checkpoint[]
   rests: Rest[]
+  // Where the truck is at each hour on the slider, from 0 to 48.
+  truck_positions: LongitudeLatitude[]
+  // The trip takes longer than the slider's 48 hours.
+  arrives_after_slider: boolean
 }
 
 export type HeatmapGrid = {
@@ -109,9 +113,10 @@ export type Weather = {
   routes: RouteWeather[]
 }
 
+export type HeatmapButton = 'overall' | 'wind' | 'rain' | 'snow'
 // One text for each place, in the order they were sent. Its 49 digits are the levels at each hour
 // from the departure on.
-type LevelDigits = { overall: string[] }
+type LevelDigits = Record<HeatmapButton, string[]>
 export type Heatmap = {
   status: 'done'
   grid: LevelDigits

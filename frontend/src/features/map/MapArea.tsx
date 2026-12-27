@@ -13,6 +13,7 @@ import {
   type CheckpointPlace,
 } from '../trip/tripSlice'
 import { useTripSearch } from '../trip/useTripSearch'
+import HeatmapButtons from '../heatmap/HeatmapButtons'
 import HeatmapLegend from '../heatmap/HeatmapLegend'
 import HeatmapSlider from '../heatmap/HeatmapSlider'
 import CheckpointCard, { CARD_BOTTOM_PX, CARD_TOP_PX } from './CheckpointCard'
@@ -22,22 +23,26 @@ import RouteSummaryCard from './RouteSummaryCard'
 import type { TripMapProps } from './TripMap'
 import { useMapBackground } from './useMapBackground'
 
-// The wide layout, which starts at 900 px, on a large phone held sideways. Up to 580 px tall, a
-// message can leave the map too little room for an open card. That depends on the height of
-// everything around the map, so measure it again when a row is added there.
-const WIDE_BUT_SHORT = '@media (min-width: 900px) and (max-height: 580px)'
+// The wide layout, which starts at 900 px, on a large phone held sideways or in a low window. Up to
+// 590 px tall, or 640 px where the texts beside the lists take more lines, a message can leave the
+// map too little room for an open card. That depends on the height of everything around the map, so
+// measure it again when a row is added there. `extraPx` is for a row that only some trips have.
+const wideButShort = (extraPx: number) =>
+  `@media (min-width: 900px) and (max-height: ${590 + extraPx}px), (min-width: 900px) and (max-width: 1199px) and (max-height: ${640 + extraPx}px)`
+const LONG_TRIP_NOTE_PX = 20
 
 // React keeps a failed load for good, so each Retry needs a new one.
 const loadTripMap = () => lazy(() => import('./TripMap'))
 
-// Reads the slider's hour by itself, so that a step of the slider draws only this and the slider
-// again, and not the card, the messages or the lists.
-function MapAtSliderHour({
+// Reads the slider's hour and the chosen button by itself, so that a change to one draws only this
+// and the slider or the buttons again, and not the card, the messages or the lists.
+function MapWithHeatmapChoices({
   TripMap,
   ...props
-}: Omit<TripMapProps, 'hour'> & { TripMap: ReturnType<typeof loadTripMap> }) {
+}: Omit<TripMapProps, 'hour' | 'heatmapButton'> & { TripMap: ReturnType<typeof loadTripMap> }) {
   const hour = useAppSelector((state) => state.trip.sliderHour)
-  return <TripMap {...props} hour={hour} />
+  const heatmapButton = useAppSelector((state) => state.trip.heatmapButton)
+  return <TripMap {...props} hour={hour} heatmapButton={heatmapButton} />
 }
 
 function MapOfOneSearch() {
@@ -117,6 +122,10 @@ function MapOfOneSearch() {
     )
   }
 
+  // Its room is kept for the other routes, so that choosing one doesn't move the page.
+  const hasRoomForLongTripNote = routes.some((route) => route.arrives_after_slider)
+  const whenWideButShort = wideButShort(hasRoomForLongTripNote ? LONG_TRIP_NOTE_PX : 0)
+
   const isCheckingWeather = step !== 'ready'
   const canDraw = mapError?.name !== 'GPUInitializationError'
   const isMapShown = trip && !mapError
@@ -136,7 +145,7 @@ function MapOfOneSearch() {
         flexDirection: 'column',
         // Its parts can be taller than the screen, so it scrolls with the page, or its last parts
         // could be out of reach.
-        [WIDE_BUT_SHORT]: { position: 'relative', top: 0 },
+        [whenWideButShort]: { position: 'relative', top: 0 },
       }}
     >
       {step === 'idle' && !error && (
@@ -166,13 +175,13 @@ function MapOfOneSearch() {
             flex: { md: 1 },
             minHeight: 0,
             // Room for an open card above or below a circle in the middle.
-            [WIDE_BUT_SHORT]: { minHeight: 270 },
+            [whenWideButShort]: { minHeight: 270 },
             bgcolor: PLAIN_COLOR,
           }}
         >
           <MapErrorBoundary onError={setMapError}>
             <Suspense>
-              <MapAtSliderHour
+              <MapWithHeatmapChoices
                 TripMap={TripMap}
                 {...trip}
                 weather={weather}
@@ -199,8 +208,10 @@ function MapOfOneSearch() {
           />
         </Box>
       )}
+      {/* These are off until the heatmap is ready, but there from the start, for the same reason as
+          the legend below. */}
+      {isMapShown && <HeatmapButtons isReady={Boolean(heatmap)} />}
       {isMapShown && sliderSteps && (
-        // Off, but there from the start, for the same reason as the legend below.
         <HeatmapSlider steps={sliderSteps} isReady={Boolean(heatmap)} />
       )}
       {isMapShown && (
@@ -209,6 +220,11 @@ function MapOfOneSearch() {
         <Box sx={{ visibility: weather ? 'visible' : 'hidden' }}>
           <HeatmapLegend />
         </Box>
+      )}
+      {isMapShown && hasRoomForLongTripNote && (
+        <Typography variant="body2" sx={{ minHeight: '1lh' }}>
+          {selectedRoute?.arrives_after_slider && 'Arrives after the 48-hour forecast shown'}
+        </Typography>
       )}
       {isMapShown && (
         // Here before its text, or screen readers don't read it out. Its room is kept for the same

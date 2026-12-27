@@ -6,12 +6,19 @@ import {
   setWorkerUrl,
   type ErrorEvent,
   type MapMouseEvent,
+  type Marker,
   type StyleSpecification,
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useEffectEvent, useRef } from 'react'
-import type { Heatmap, LongitudeLatitude, TruckRoute, Weather } from '../../api/tripApi'
+import type {
+  Heatmap,
+  HeatmapButton,
+  LongitudeLatitude,
+  TruckRoute,
+  Weather,
+} from '../../api/tripApi'
 import type { CheckpointPlace } from '../trip/tripSlice'
 import { PLAIN_STYLE } from './mapBackground'
 import {
@@ -24,10 +31,21 @@ import {
 import { nearestCheckpoint } from './nearestCheckpoint'
 import { nearestRoute } from './nearestRoute'
 import { recommendedTag } from './recommendedTag'
+import { truckMarker } from './truckMarker'
 
 setWorkerUrl(workerUrl)
 
 const PADDING_PX = 32
+// On a narrower map its credits take two lines, 40 px in all. They need 334 px for one line, and a
+// 375 px phone's map is 343 px wide. Their own height can't tell, as they come after the first fit.
+const ONE_LINE_CREDITS_PX = 340
+// Clear of both lines, with a truck or a thumb at the lowest place.
+const TWO_LINE_CREDITS_PADDING = {
+  top: PADDING_PX,
+  right: PADDING_PX,
+  bottom: 56,
+  left: PADDING_PX,
+}
 const GRAPHICS_WAIT_MS = 5_000
 
 export type TripMapProps = TripOnMap & {
@@ -35,8 +53,9 @@ export type TripMapProps = TripOnMap & {
   // Only once all of it has arrived.
   weather?: Weather
   heatmap?: Heatmap
-  // How long after the departure the heatmap is for, from 0 to 48.
+  // How long after the departure the heatmap and the truck are shown, from 0 to 48.
   hour: number
+  heatmapButton: HeatmapButton
   // The map has taken its first style, so the routes show.
   onDrawn: () => void
   onSelectRoute: (routeId: string) => void
@@ -76,6 +95,7 @@ export default function TripMap({
   weather,
   heatmap,
   hour,
+  heatmapButton,
   onDrawn,
   onSelectRoute,
   onOpenCheckpoint,
@@ -112,8 +132,9 @@ export default function TripMap({
   // The circles are part of the heatmap. Until it is there, they show the risk on arrival too.
   const colorHeatmap = useEffectEvent((map: MapLibreMap) => {
     if (heatmap) {
-      setColors(map, 'heatmap-squares', colorsAtHour(heatmap.grid.overall, hour))
-      setColors(map, 'checkpoint-circles', colorsAtHour(heatmap.checkpoints.overall, hour))
+      const { grid, checkpoints } = heatmap
+      setColors(map, 'heatmap-squares', colorsAtHour(grid[heatmapButton], hour))
+      setColors(map, 'checkpoint-circles', colorsAtHour(checkpoints[heatmapButton], hour))
     } else if (weather) {
       setColors(map, 'checkpoint-circles', arrivalColors(routes, weather))
     }
@@ -137,7 +158,9 @@ export default function TripMap({
   // Whether the driver has moved the map since the routes were last fitted.
   const isDriversViewRef = useRef(false)
   const fitRoutes = useEffectEvent((map: MapLibreMap) => {
-    map.fitBounds(boundsOf(routes), { padding: PADDING_PX, animate: false })
+    const hasOneLineCredits = map.getContainer().clientWidth >= ONE_LINE_CREDITS_PX
+    const padding = hasOneLineCredits ? PADDING_PX : TWO_LINE_CREDITS_PADDING
+    map.fitBounds(boundsOf(routes), { padding, animate: false })
     isDriversViewRef.current = false
   })
 
@@ -236,7 +259,7 @@ export default function TripMap({
   }, [routes, weather])
   useEffect(() => {
     colorHeatmap(mapRef.current!)
-  }, [routes, weather, heatmap, hour])
+  }, [routes, weather, heatmap, hour, heatmapButton])
 
   // It is above the map and not part of it, so it stays when MapLibre starts again from nothing.
   useEffect(() => {
@@ -248,11 +271,26 @@ export default function TripMap({
     return () => void tag.remove()
   }, [routes, weather])
 
+  // Above the map too. One marker for as long as the map, which the slider only moves.
+  const truckRef = useRef<Marker>(null)
+  const truckPosition = routes.find(({ id }) => id === selectedRouteId)!.truck_positions[hour]
+  const moveTruck = useEffectEvent((truck: Marker) => truck.setLngLat(truckPosition))
+  useEffect(() => {
+    // MapLibre needs its place before it goes on the map.
+    const truck = moveTruck(truckMarker()).addTo(mapRef.current!)
+    truckRef.current = truck
+    return () => void truck.remove()
+  }, [])
+  useEffect(() => {
+    moveTruck(truckRef.current!)
+  }, [truckPosition])
+
   // A new trip and added routes are always fitted. The last route changes only then.
   const lastRoute = routes.at(-1)
   useEffect(() => {
     fitRoutes(mapRef.current!)
   }, [lastRoute])
 
-  return <div ref={containerRef} style={{ height: '100%' }} />
+  // Its own layers, so that the truck stays below the messages and the card.
+  return <div ref={containerRef} style={{ height: '100%', isolation: 'isolate' }} />
 }

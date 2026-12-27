@@ -5,7 +5,13 @@ from math import cos, radians, sin
 from django.test import SimpleTestCase
 
 from trips.services.heatmap import CORRIDOR_MILES, _miles_to_piece, grid_points, level_digits
-from trips.services.risk import Forecast, level_with_load
+from trips.services.risk import (
+    Forecast,
+    level_with_load,
+    rain_level,
+    snow_level,
+    wind_level,
+)
 from trips.tests.test_routes import line, moved
 
 # A place on both grids, so distances from it can be worked out by hand.
@@ -193,7 +199,7 @@ class LevelDigitsTest(SimpleTestCase):
         levels = ["1"] * 72
         levels[3], levels[27], levels[51] = "2", "3", "4"
 
-        digits = level_digits(gusty(levels), MIDNIGHT.replace(hour=3), 0)
+        digits = level_digits(gusty(levels), MIDNIGHT.replace(hour=3), 0)["overall"]
 
         self.assertEqual(digits, "2" + "1" * 23 + "3" + "1" * 23 + "4")
 
@@ -201,20 +207,56 @@ class LevelDigitsTest(SimpleTestCase):
         forecast = gusty("012345" * 12)
         for hour, minute, first in [(2, 20, 3), (3, 0, 3), (3, 1, 4)]:
             with self.subTest(hour=hour, minute=minute):
-                digits = level_digits(forecast, MIDNIGHT.replace(hour=hour, minute=minute), 0)
+                depart_at = MIDNIGHT.replace(hour=hour, minute=minute)
+                digits = level_digits(forecast, depart_at, 0)["overall"]
                 self.assertEqual(len(digits), 49)
                 self.assertEqual(digits, ("012345" * 12)[first:][:49])
 
-    def test_the_load_rules_count(self):
-        forecast = gusty("4" * 49)
-        self.assertEqual(level_digits(forecast, MIDNIGHT, 30_000), "4" * 49)
-        self.assertEqual(level_digits(forecast, MIDNIGHT, 30_001), "5" * 49)
+    def test_the_load_rules_count_in_wind_and_overall(self):
+        for gusts, load_lb, level in [
+            ("4", 30_000, "4"),
+            ("4", 30_001, "5"),
+            ("3", 40_000, "3"),
+            ("3", 45_000, "4"),
+        ]:
+            with self.subTest(gusts=gusts, load_lb=load_lb):
+                digits = level_digits(gusty(gusts * 49), MIDNIGHT, load_lb)
+                self.assertEqual(
+                    digits,
+                    {
+                        "overall": level * 49,
+                        "wind": level * 49,
+                        "rain": "1" * 49,
+                        "snow": "1" * 49,
+                    },
+                )
 
-    def test_rain_showers_and_snow_count(self):
+    def test_overall_is_the_worst_of_the_three(self):
         forecast = gusty(
-            "1111", rain_in=[0.06, 0, 0, 0], showers_in=[0.04, 1.2, None, 0], snow_in=[0, 0, 0, 2.5]
+            "3111",
+            rain_in=[0.2, 0.04, 0.2, 0],
+            showers_in=[0, 0.06, 1, 0],
+            snow_in=[0.7, 0, 0, 2.5],
         )
-        self.assertEqual(level_digits(forecast, MIDNIGHT, 0), "2504" + "0" * 45)
+        digits = level_digits(forecast, MIDNIGHT, 0)
+        self.assertEqual(
+            {button: levels[:4] for button, levels in digits.items()},
+            {"overall": "3254", "wind": "3111", "rain": "2251", "snow": "2114"},
+        )
+
+    def test_missing_wind_is_unknown_in_wind_and_in_overall_unless_rain_is_no_travel(self):
+        digits = level_digits(gusty("00", rain_in=[0.04, 1.2]), MIDNIGHT, 0)
+        self.assertEqual(
+            {button: levels[:2] for button, levels in digits.items()},
+            {"overall": "05", "wind": "00", "rain": "15", "snow": "11"},
+        )
+
+    def test_missing_showers_or_snow_are_unknown_in_their_own_button_and_in_overall(self):
+        digits = level_digits(gusty("11", showers_in=[None, 0], snow_in=[0, None]), MIDNIGHT, 0)
+        self.assertEqual(
+            {button: levels[:2] for button, levels in digits.items()},
+            {"overall": "00", "wind": "11", "rain": "01", "snow": "10"},
+        )
 
     def test_hours_outside_the_forecast_are_unknown(self):
         forecast = gusty("2" * 60)
@@ -228,7 +270,11 @@ class LevelDigitsTest(SimpleTestCase):
         ]:
             with self.subTest(hours=hours):
                 depart_at = MIDNIGHT + timedelta(hours=hours)
-                self.assertEqual(level_digits(forecast, depart_at, 0), expected)
+                digits = level_digits(forecast, depart_at, 0)
+                self.assertEqual(digits["overall"], expected)
+                self.assertEqual(digits["wind"], expected)
+                dry = expected.replace("2", "1")
+                self.assertEqual((digits["rain"], digits["snow"]), (dry, dry))
 
     def test_every_digit_is_the_level_at_that_moment(self):
         forecast = gusty(
@@ -241,8 +287,20 @@ class LevelDigitsTest(SimpleTestCase):
                 with self.subTest(load_lb=load_lb, minute=minute):
                     depart_at = MIDNIGHT.replace(hour=5, minute=minute)
                     digits = level_digits(forecast, depart_at, load_lb)
-                    moments = [depart_at + timedelta(hours=hour) for hour in range(49)]
-                    levels = [
-                        level_with_load(forecast.readings_at(moment), load_lb) for moment in moments
+                    readings = [
+                        forecast.readings_at(depart_at + timedelta(hours=hour))
+                        for hour in range(49)
                     ]
-                    self.assertEqual(digits, "".join(str(int(level)) for level in levels))
+                    expected = {
+                        "overall": [level_with_load(each, load_lb) for each in readings],
+                        "wind": [wind_level(each.gust_mph, load_lb) for each in readings],
+                        "rain": [rain_level(each.rain_in) for each in readings],
+                        "snow": [snow_level(each.snow_in) for each in readings],
+                    }
+                    self.assertEqual(
+                        digits,
+                        {
+                            button: "".join(str(int(level)) for level in levels)
+                            for button, levels in expected.items()
+                        },
+                    )

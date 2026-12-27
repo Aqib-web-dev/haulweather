@@ -15,6 +15,7 @@ from trips.services.checkpoints import (
     half_up,
     hours_text,
     rest_seconds,
+    truck_positions,
 )
 from trips.services.heatmap import SLIDER_HOURS, grid_points, level_digits
 from trips.services.recommendation import (
@@ -70,6 +71,7 @@ def _checkpoint_reply(checkpoint: Checkpoint, line: list[Point], depart_at: date
 
 def _route_reply(route: TruckRoute, number: int, interval_miles: int, depart_at: datetime) -> dict:
     checkpoints = build_checkpoints(route, interval_miles, depart_at)
+    rests = find_rests(route, depart_at)
     resting = rest_seconds(route.driving_seconds)
     time_text = f"{hours_text(route.driving_seconds)} driving"
     if resting:
@@ -94,8 +96,10 @@ def _route_reply(route: TruckRoute, number: int, interval_miles: int, depart_at:
                 "longitude": rest.longitude,
                 "start_at": time_reply(rest.start_at),
             }
-            for rest in find_rests(route, depart_at)
+            for rest in rests
         ],
+        "truck_positions": truck_positions(route, rests, depart_at),
+        "arrives_after_slider": route.driving_seconds + resting > SLIDER_HOURS * 3600,
     }
 
 
@@ -252,6 +256,12 @@ def heatmap_reply(sent: dict, forecasts: list[Forecast]) -> dict:
     checkpoint_count = len(sent["checkpoints"])
     return {
         "status": "done",
-        "grid": {"overall": digits[checkpoint_count:]},
-        "checkpoints": {"overall": digits[:checkpoint_count]},
+        "grid": _by_button(digits[checkpoint_count:]),
+        "checkpoints": _by_button(digits[:checkpoint_count]),
+    }
+
+
+def _by_button(digits: list[dict[str, str]]) -> dict[str, list[str]]:
+    return {
+        button: [each[button] for each in digits] for button in ("overall", "wind", "rain", "snow")
     }
