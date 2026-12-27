@@ -587,11 +587,11 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 **Files:** Create `build.sh`. Modify `docs/architecture.md` (the start command).
 
 - `build.sh` stops on any error. It compares `node --version` with `.nvmrc` and stops with a clear message if they differ. Then it runs `npm ci --include=dev` and `npm run build` in `frontend`, and `pip install -r requirements.txt` in `backend`. It prints the Python and Node versions.
-- Start command on Render: `cd backend && gunicorn config.wsgi --workers 1 --threads 8 --bind 0.0.0.0:$PORT`. The access log is off by default. Keep it off, because it would record place texts.
+- Start command on Render: `cd backend && GUNICORN_CMD_ARGS= gunicorn config.wsgi --workers 1 --threads 8 --bind 0.0.0.0:$PORT`. Render turns the access log on through `GUNICORN_CMD_ARGS`, so the empty value turns it off again. Keep it off, because it would record place texts.
 
-- [ ] Check the version test with a wrong `.nvmrc` in a scratch copy. Expected: it stops before installing anything.
-- [ ] In the scratch copy, with a new Python environment, run `build.sh` and the start command with made-up settings. Expected: `/` gives the page with a 1-minute cache, `/assets/` files are cached for good, `/api/health` gives 200, and API replies are compressed.
-- [ ] Run the full check. When it passes, squash into one commit on `main`, because Render builds from the pushed code: `Add the Render build script`. The advance yes covers it. Then start `feature-3-render-check-2`.
+- [x] Check the version test with a wrong `.nvmrc` in a scratch copy. Expected: it stops before installing anything.
+- [x] In the scratch copy, with a new Python environment, run `build.sh` and the start command with made-up settings. Expected: `/` gives the page with a 1-minute cache, `/assets/` files are cached for good, `/api/health` gives 200, and API replies are compressed.
+- [x] Run the full check. When it passes, squash into one commit on `main`, because Render builds from the pushed code: `Add the Render build script`. The advance yes covers it. Then start `feature-3-render-check-2`.
 
 ### Task 3.2: Private repository
 
@@ -603,9 +603,9 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 
 Follow steps 1 to 5 of [architecture.md](../../architecture.md) section 7. Never paste a secret or the live address in chat.
 
-- [ ] On Render: build command `./build.sh`, the start command above, health check path `/api/health`, Free plan, automatic deploys off, spend limit still $0. Leave out `WEATHER_URL` and `WORKER_SECRET`. The app must start without them.
-- [ ] The build log shows Python 3.14.10 and Node 26.15.1. If Node says "(default)", add `NODE_VERSION`. If that is ignored too, stop.
-- [ ] **How to check it:** on the live link, search for one place, then plan Los Angeles to New York. You should see the same results as on your Mac. Then open Render's log and share only the two times. Also share the highest memory on Render's Metrics page, if the Free plan shows it.
+- [ ] On Render: a Web Service with the language Python 3, build command `./build.sh`, the start command above, health check path `/api/health`, Free plan, automatic deploys off, spend limit still $0. Add the settings before you create it, because that starts the first deploy. Leave out `WEATHER_URL` and `WORKER_SECRET`. The app must start without them.
+- [ ] The build log shows Python 3.14.10 and Node 26.15.1. If the build stops with "Stopped: this is Node …", or Node says "(default)", add `NODE_VERSION`. If that is ignored too, stop.
+- [ ] **How to check it:** on the live link, search for one place, then plan Los Angeles to New York. You should see the same results as on your Mac. Then open Render's log. It must have no line for each request, such as `"GET /api/places?text=…" 200`. If you see such lines, stop and say so, but don't share the lines. A stray `Invalid request from` line is only a bot. Otherwise share only the two times. Also share the highest memory on Render's Metrics page, if the Free plan shows it.
 - [ ] Visitor limit, last because it blocks your laptop for the day. Blank searches never reach TomTom, so this costs nothing. Set `APP` to the live address yourself:
 
 ```bash
@@ -1208,3 +1208,5 @@ Add what was found, and the command that makes it again. Clear it after each sto
 - **New words and looks in Task 2.8:** the headings "Routes" and "Checkpoints on Route 1". The checkpoint heading stays at the top while the list scrolls. On a wide screen the map fills the height and stays in view.
 - **Turning the phone or tablet:** the map fits all the routes again, unless the driver has moved it. Then it keeps their view, so a trip end can be out of sight.
 - **Turning was only tested by changing Chrome's window size.** Turn a real phone with a trip on the map. Check too that the map stays still when the address bar hides.
+- **Render turns on the access log, which would record place texts.** Task 3.1 found it in Render's docs, so the start command is now different from the approved one: it starts with `GUNICORN_CMD_ARGS=`. Checked on the Mac with Render's value set: no request lines. Check the real log in Task 3.3.
+- **Build time and size:** 66 seconds on the Mac with nothing saved from before. Render may be slower, and allows 500 build minutes a month.

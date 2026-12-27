@@ -173,6 +173,16 @@ in plain words, plus the field name for form errors. The page shows the message.
 - Automatic deploys are off. You deploy by hand, which saves build minutes.
 - Build in a private repository, then publish a clean copy.
 
+**Commands on Render.** The build command is `./build.sh`. The start command is:
+
+```
+cd backend && GUNICORN_CMD_ARGS= gunicorn config.wsgi --workers 1 --threads 8 --bind 0.0.0.0:$PORT
+```
+
+Keep the empty `GUNICORN_CMD_ARGS=`. Render
+[sets it](https://render.com/docs/environment-variables) to turn the access log on, and that log
+would record place texts.
+
 **Settings**, all from environment variables:
 
 | Name | On Render |
@@ -189,14 +199,20 @@ in plain words, plus the field name for form errors. The page shows the message.
 from a Mac, so this checks it from Render before we build the weather. You do these steps, and never
 share a secret in chat.
 
-1. Create a new Render service called `haulweather` from the private repository, on the Free
-   plan, with automatic deploys off.
-2. Check that the workspace's build pipeline settings still show "$0 monthly spend limit".
-3. Add the settings above, except `WEATHER_URL` and `WORKER_SECRET`. The TomTom key goes only
-   in Render's environment variables, never in the repository.
-4. Deploy, and check that the build log shows Python 3.14.10 and Node 26.15.1. If Node says
-   "(default)", Render ignored `.nvmrc`: add a `NODE_VERSION` setting of `26.15.1` and deploy
-   again. If it is still ignored, stop and decide what to do.
+1. Check that the workspace's build pipeline settings still show "$0 monthly spend limit".
+2. On Render, start a new **Web Service** called `haulweather` from the private repository.
+   Choose the language **Python 3** and the **Free** plan, and enter the two commands above.
+   Under Advanced, set the health check path to `/api/health`. Don't press **Deploy web
+   service** yet, because it starts the first deploy.
+3. Under Advanced, add all the settings above except `WEATHER_URL` and `WORKER_SECRET`. The
+   app can't start without `DJANGO_SECRET_KEY`, and the visitor limits need `NUM_PROXIES`.
+   The TomTom key goes only in Render's environment variables, never in the repository.
+4. Press **Deploy web service**. Then open the service's Settings page and set Auto-Deploy to
+   **Off**, if you couldn't on the form. When the deploy finishes, check that the build log
+   shows Python 3.14.10 and Node 26.15.1. If the build stops with "Stopped: this is Node …",
+   or Node says "(default)", Render ignored `.nvmrc`: add a `NODE_VERSION` setting of
+   `26.15.1` and choose **Save, rebuild, and deploy**. If it is still ignored, stop and decide
+   what to do.
 5. On the live link, do one place search, then plan Los Angeles–New York. The server log gives
    two times for it, waiting for TomTom and our own calculations, and nothing about the trip.
    **If either request fails, or our calculations take over 10 seconds, stop and decide what
