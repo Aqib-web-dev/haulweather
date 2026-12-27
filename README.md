@@ -174,5 +174,5 @@ Its code is in [worker](worker/worker.js). To run its tests, use `node --test` i
 
 - [Requirements](docs/requirements.md): what the app must do and how each item is proven
 - [Architecture](docs/architecture.md): how the app is put together and deployed
-- [Design spec](docs/superpowers/specs/2026-12-25-weather-aware-truck-routing-design.md): how the app behaves
+- [Design spec](docs/superpowers/specs/2026-12-27-weather-aware-truck-routing-design.md): how the app behaves
 - [Browser test cases](docs/browser-test-cases.md): what was tried by hand and what happened

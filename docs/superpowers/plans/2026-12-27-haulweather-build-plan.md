@@ -81,7 +81,7 @@ Anything else still needs a yes: the browser testing commit, any later push, and
 ## 1. How to use this plan
 
 - One feature at a time, in order. Each ends with the full check and one commit on `main`. The stops are in "How to run this plan".
-- `Q` and `IDs` are in [requirements.md](../../requirements.md). "Spec" is the [design spec](../specs/2026-12-25-weather-aware-truck-routing-design.md). If they conflict with the assignment, the assignment wins.
+- `Q` and `IDs` are in [requirements.md](../../requirements.md). "Spec" is the [design spec](../specs/2026-12-27-weather-aware-truck-routing-design.md). If they conflict with the assignment, the assignment wins.
 - **This plan has no app code**, as asked. It gives file paths, function names, data shapes, test cases with their expected values, and commands. The code is written during the build, test first.
 - If something doesn't work as written here, or isn't decided, follow "Between stops" above.
 

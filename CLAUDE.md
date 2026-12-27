@@ -10,7 +10,7 @@ on a map with a forecast heatmap.
   gitignored, as is `docs/assignment.pdf`. Never commit or publish either.
 - `docs/requirements.md`: requirement IDs, how we prove each one, and the
   decisions. If something is not decided, do not guess. Ask.
-- [Design spec](docs/superpowers/specs/2026-12-25-weather-aware-truck-routing-design.md):
+- [Design spec](docs/superpowers/specs/2026-12-27-weather-aware-truck-routing-design.md):
   how the app behaves.
 - `docs/architecture.md`: how the app is put together and deployed.
 

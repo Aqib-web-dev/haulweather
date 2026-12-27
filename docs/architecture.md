@@ -2,7 +2,7 @@
 
 Date: 2026-12-26. Status: approved.
 
-How haulweather is put together. The [design spec](superpowers/specs/2026-12-25-weather-aware-truck-routing-design.md)
+How haulweather is put together. The [design spec](superpowers/specs/2026-12-27-weather-aware-truck-routing-design.md)
 says how it behaves, and [requirements.md](requirements.md) gives the reason for each
 decision (the `Q` numbers).
 

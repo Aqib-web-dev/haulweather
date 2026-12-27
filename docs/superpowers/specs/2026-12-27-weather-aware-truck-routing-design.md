@@ -1,6 +1,6 @@
 # Weather-Aware Truck Routing: design
 
-Date: 2026-12-25. Status: approved.
+Last updated: 2026-12-27. Status: approved.
 
 This says how the app behaves. [architecture.md](../../architecture.md) says how it is put
 together.

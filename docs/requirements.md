@@ -2,7 +2,7 @@
 
 Tick an item only after its proof has been run and the result shown.
 `Q` numbers point to the decisions at the end. The full behaviour is in the
-[design spec](superpowers/specs/2026-12-25-weather-aware-truck-routing-design.md).
+[design spec](superpowers/specs/2026-12-27-weather-aware-truck-routing-design.md).
 
 ## Inputs
 

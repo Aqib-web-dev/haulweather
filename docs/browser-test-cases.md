@@ -1,8 +1,8 @@
 # Browser test cases
 
 Written from the assignment, [requirements.md](requirements.md), the
-[design spec](superpowers/specs/2026-12-25-weather-aware-truck-routing-design.md) and the
-[build plan](superpowers/plans/2026-12-26-haulweather-build-plan.md), before reading any app code.
+[design spec](superpowers/specs/2026-12-27-weather-aware-truck-routing-design.md) and the
+[build plan](superpowers/plans/2026-12-27-haulweather-build-plan.md), before reading any app code.
 If the app does something else, the case fails. Don't change the case to match the app.
 
 ## Running count
