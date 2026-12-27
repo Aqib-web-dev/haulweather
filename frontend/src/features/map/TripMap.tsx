@@ -11,12 +11,13 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useEffectEvent, useRef } from 'react'
-import type { LongitudeLatitude, Weather } from '../../api/tripApi'
+import type { LongitudeLatitude, TruckRoute, Weather } from '../../api/tripApi'
 import type { CheckpointPlace } from '../trip/tripSlice'
 import { PLAIN_STYLE } from './mapBackground'
 import { buildMapStyle, isOurSource, shapeColors, type TripOnMap } from './mapLayers'
 import { nearestCheckpoint } from './nearestCheckpoint'
 import { nearestRoute } from './nearestRoute'
+import { recommendedTag } from './recommendedTag'
 
 setWorkerUrl(workerUrl)
 
@@ -47,6 +48,14 @@ function setColors(map: MapLibreMap, source: string, colors: string[]) {
   // 'style.load' comes after both.
   if (!map.getSource(source)) return
   colors.forEach((color, id) => map.setFeatureState({ source, id }, { color }))
+}
+
+function boundsOf(routes: TruckRoute[]) {
+  const bounds = new LngLatBounds()
+  for (const { checkpoints } of routes) {
+    for (const { line } of checkpoints) line.forEach((place) => bounds.extend(place))
+  }
+  return bounds
 }
 
 export default function TripMap({
@@ -105,11 +114,7 @@ export default function TripMap({
   // Whether the driver has moved the map since the routes were last fitted.
   const isDriversViewRef = useRef(false)
   const fitRoutes = useEffectEvent((map: MapLibreMap) => {
-    const bounds = new LngLatBounds()
-    for (const { checkpoints } of routes) {
-      for (const { line } of checkpoints) line.forEach((place) => bounds.extend(place))
-    }
-    map.fitBounds(bounds, { padding: PADDING_PX, animate: false })
+    map.fitBounds(boundsOf(routes), { padding: PADDING_PX, animate: false })
     isDriversViewRef.current = false
   })
 
@@ -202,6 +207,16 @@ export default function TripMap({
   // Nothing has to take colours away, as each search has its own map.
   useEffect(() => {
     colorShapes(mapRef.current!)
+  }, [routes, weather])
+
+  // It is above the map and not part of it, so it stays when MapLibre starts again from nothing.
+  useEffect(() => {
+    const { route_id, tag_checkpoint_index } = weather?.recommendation ?? {}
+    const checkpoint = routes.find(({ id }) => id === route_id)?.checkpoints[tag_checkpoint_index ?? -1]
+    if (!checkpoint) return
+    const tag = recommendedTag(checkpoint, boundsOf(routes))
+    tag.addTo(mapRef.current!)
+    return () => void tag.remove()
   }, [routes, weather])
 
   // A new trip and added routes are always fitted. The last route changes only then.

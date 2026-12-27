@@ -429,6 +429,14 @@ class RoutesReplyTests(RoutesApiCase):
                 self.assertEqual(route["distance_text"], text)
                 self.assertEqual(len(route["checkpoints"]), 2)
 
+    def test_half_miles_round_up_in_the_length_and_the_last_mile_alike(self):
+        self.tomtom_gives(road(miles=100.5, hours=2))
+
+        route = self.plan().json()["routes"][0]
+
+        self.assertEqual(route["distance_text"], "101 miles")
+        self.assertEqual(route["checkpoints"][-1]["mile_text"], "Mile 101")
+
     def test_times_are_cut_to_whole_seconds(self):
         self.tomtom_gives(road(miles=90))  # mile 25 is at 2,000 s, and mile 50 is at 4,000 s
 

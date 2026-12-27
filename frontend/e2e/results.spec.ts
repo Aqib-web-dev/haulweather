@@ -12,7 +12,8 @@ const summaries = (page: Page) => page.getByRole('radiogroup', { name: 'Routes' 
 const summary = (page: Page, name: string) => summaries(page).locator('label', { hasText: name })
 const radio = (page: Page, name: string) => page.getByRole('radio', { name, exact: true })
 const listHeading = (page: Page) => page.getByRole('heading', { name: /^Checkpoints on / })
-const rows = (page: Page) => page.getByRole('main').getByRole('listitem')
+const rows = (page: Page) =>
+  page.locator('section', { has: listHeading(page) }).getByRole('listitem')
 
 async function openResults(page: Page, reply: RoutesReply = madeUpRoutesReply(3)) {
   await page.route('**/api/routes', (route) => route.fulfill({ json: reply }))
@@ -56,6 +57,8 @@ const cutOff = (page: Page) =>
     const found: string[] = []
     const texts = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT)
     while (texts.nextNode()) {
+      // A space at the end of a line has no place of its own.
+      if (!texts.currentNode.textContent!.trim()) continue
       const element = texts.currentNode.parentElement!
       if (element.closest('.maplibregl-map, fieldset, select')) continue
       const range = document.createRange()
@@ -81,6 +84,8 @@ for (const width of [320, 375, 899, 900, 1280]) {
       await openResults(page, reply)
       await expect(map(page)).toBeVisible()
       await expect(page.getByRole('radio')).toHaveCount(reply.routes.length)
+      // The weather's texts are the last to come.
+      await expect(summaries(page).getByText(/^Average risk/)).toHaveCount(reply.routes.length)
 
       expect(await cutOff(page)).toEqual([])
       expect(await overflowPx(page)).toBe(0)
@@ -196,7 +201,7 @@ test('keeps the map and the chosen route in view down a long list on a wide scre
   expect(await scrollTop(page)).toBe(before)
 })
 
-test('keeps the summaries right under the form when the map is taller than the lists', async ({
+test('keeps the summaries right under the recommendation when the map is taller than the lists', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 1300 })
@@ -207,9 +212,9 @@ test('keeps the summaries right under the form when the map is taller than the l
   }))
   await openResults(page, { ...reply, needs_backups: false, routes })
 
-  const plan = await box(page.getByRole('button', { name: 'Plan', exact: true }))
+  const lastReason = await box(page.getByText('Try another departure time'))
   const heading = await box(page.getByRole('heading', { name: 'Routes', exact: true }))
-  expect(heading.y - (plan.y + plan.height)).toBeLessThan(60)
+  expect(heading.y - (lastReason.y + lastReason.height)).toBeLessThan(60)
 })
 
 test('names the route at the top of the screen down a long list on a phone', async ({ page }) => {

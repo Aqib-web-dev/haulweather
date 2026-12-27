@@ -16,6 +16,7 @@ import HeatmapLegend from '../heatmap/HeatmapLegend'
 import CheckpointCard, { CARD_BOTTOM_PX, CARD_TOP_PX } from './CheckpointCard'
 import MapErrorBoundary from './MapErrorBoundary'
 import { PLAIN_COLOR, PLAIN_STYLE } from './mapBackground'
+import RouteSummaryCard from './RouteSummaryCard'
 import { useMapBackground } from './useMapBackground'
 
 // React keeps a failed load for good, so each Retry needs a new one.
@@ -42,8 +43,9 @@ function MapOfOneSearch() {
     }
   const background = useMapBackground(Boolean(trip))
 
-  const openRoute = open ? routes.find(({ id }) => id === open.routeId) : undefined
-  const openRouteWeather = weather?.routes.find(({ id }) => id === openRoute?.id)
+  // An open checkpoint is always the selected route's.
+  const selectedRoute = routes.find(({ id }) => id === selectedRouteId)
+  const selectedWeather = weather?.routes.find(({ id }) => id === selectedRouteId)
 
   // The card goes where the circle isn't, both up or down and left or right.
   function openCard(checkpoint: CheckpointPlace, circle: { x: number; y: number }) {
@@ -67,6 +69,7 @@ function MapOfOneSearch() {
     setMapError(undefined)
   }
 
+  const isCheckingWeather = step !== 'ready'
   const canDraw = mapError?.name !== 'GPUInitializationError'
   const isLoading = trip && !mapError && (!hasDrawn || background.step === 'loading')
 
@@ -87,10 +90,20 @@ function MapOfOneSearch() {
       {step === 'idle' && !error && (
         <Typography color="textSecondary">Enter a trip to see its routes here.</Typography>
       )}
-      {/* Here before its text, or screen readers don't read it out. */}
-      <Box role="status" sx={{ position: 'absolute', zIndex: 1, bgcolor: 'background.paper' }}>
-        {isLoading && <Typography sx={{ px: 1 }}>Loading the map…</Typography>}
-      </Box>
+      {selectedRoute && !mapError && (
+        <RouteSummaryCard
+          route={selectedRoute}
+          weather={selectedWeather}
+          isCheckingWeather={isCheckingWeather}
+        />
+      )}
+      {/* The outer box takes no room, and keeps the message on the map and below the summary. */}
+      <div>
+        {/* Here before its text, or screen readers don't read it out. */}
+        <Box role="status" sx={{ position: 'absolute', zIndex: 1, bgcolor: 'background.paper' }}>
+          {isLoading && <Typography sx={{ px: 1 }}>Loading the map…</Typography>}
+        </Box>
+      </div>
       {trip && !mapError && (
         // On a phone, low enough for a thumb to scroll the page above or below it.
         <Box
@@ -121,10 +134,10 @@ function MapOfOneSearch() {
             </Suspense>
           </MapErrorBoundary>
           <CheckpointCard
-            route={openRoute}
-            checkpoint={open ? openRoute?.checkpoints[open.index] : undefined}
-            weather={open ? openRouteWeather?.checkpoints[open.index] : undefined}
-            isCheckingWeather={step !== 'ready'}
+            route={selectedRoute}
+            checkpoint={open ? selectedRoute?.checkpoints[open.index] : undefined}
+            weather={open ? selectedWeather?.checkpoints[open.index] : undefined}
+            isCheckingWeather={isCheckingWeather}
             {...cardPlace}
             onClose={closeCard}
           />

@@ -153,3 +153,14 @@ export async function tap(page: Page, place: LongitudeLatitude, off: Partial<Pix
   const { x, y } = await pixelOf(page, place)
   await map(page).click({ position: { x: x + (off.x ?? 0), y: y + (off.y ?? 0) } })
 }
+
+export async function loseAndRestoreGraphics(page: Page) {
+  await map(page).evaluate(async (canvas: HTMLCanvasElement) => {
+    const graphics = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
+    const isLost = new Promise((resolve) => canvas.addEventListener('webglcontextlost', resolve))
+    graphics.loseContext()
+    await isLost
+    await new Promise((resolve) => setTimeout(resolve))
+    graphics.restoreContext()
+  })
+}

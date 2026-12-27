@@ -1,20 +1,24 @@
 import { render } from '@testing-library/react'
-import type { StyleSpecification } from 'maplibre-gl'
+import type * as MapLibre from 'maplibre-gl'
 import { StrictMode } from 'react'
-import { madeUpRoutesReply, madeUpWeatherReply } from '../../api/madeUpReplies'
+import {
+  madeUpRecommendedReply,
+  madeUpRoutesReply,
+  madeUpWeatherReply,
+} from '../../api/madeUpReplies'
 import { PLAIN_STYLE } from './mapBackground'
 import { shapeColors } from './mapLayers'
 import TripMap, { type TripMapProps } from './TripMap'
 
 // Stands in for MapLibre, which can't draw in jsdom. e2e/map.spec.ts tests the real one. This is
 // for what a browser test can't bring about or see.
-const { maps, MadeUpMap, MadeUpError } = vi.hoisted(() => {
+const { maps, tags, MadeUpMap, MadeUpMarker, MadeUpError } = vi.hoisted(() => {
   type Listener = (event: unknown) => void
   const maps: MadeUpMap[] = []
   class MadeUpError extends Error {}
   class MadeUpMap {
     isRemoved = false
-    styles: StyleSpecification[] = []
+    styles: MapLibre.StyleSpecification[] = []
     fits = 0
     fitOptions: unknown
     listeners: Record<string, Listener[]> = {}
@@ -33,7 +37,7 @@ const { maps, MadeUpMap, MadeUpError } = vi.hoisted(() => {
     fire(type: string, event: unknown) {
       this.listeners[type]?.forEach((listener) => listener(event))
     }
-    setStyle(style: StyleSpecification) {
+    setStyle(style: MapLibre.StyleSpecification) {
       this.styles.push(style)
     }
     getSource(id: string) {
@@ -57,15 +61,32 @@ const { maps, MadeUpMap, MadeUpError } = vi.hoisted(() => {
       this.isRemoved = true
     }
   }
-  return { maps, MadeUpMap, MadeUpError }
+  const tags: MadeUpMarker[] = []
+  class MadeUpMarker {
+    place?: [number, number]
+    map?: MadeUpMap
+    constructor(public options: { element: HTMLElement; anchor: string }) {}
+    setLngLat(place: [number, number]) {
+      this.place = place
+      return this
+    }
+    addTo(map: MadeUpMap) {
+      this.map = map
+      tags.push(this)
+      return this
+    }
+    remove() {
+      tags.splice(tags.indexOf(this), 1)
+    }
+  }
+  return { maps, tags, MadeUpMap, MadeUpMarker, MadeUpError }
 })
-vi.mock('maplibre-gl', () => ({
+vi.mock('maplibre-gl', async (importOriginal) => ({
   AJAXError: MadeUpError,
   GPUInitializationError: class extends Error {},
-  LngLatBounds: class {
-    extend() {}
-  },
+  LngLatBounds: (await importOriginal<typeof MapLibre>()).LngLatBounds,
   Map: MadeUpMap,
+  Marker: MadeUpMarker,
   setWorkerUrl: () => {},
 }))
 
@@ -96,6 +117,7 @@ beforeEach(() => {
   isFingerFirst = false
   vi.stubGlobal('matchMedia', matchMedia)
   maps.length = 0
+  tags.length = 0
   vi.clearAllMocks()
 })
 
@@ -336,6 +358,81 @@ describe('the colours', () => {
       map.fire('style.load', {})
       expect(map.colors).toEqual(colored)
     }
+  })
+})
+
+describe('the "Recommended" tag', () => {
+  const weather = madeUpRecommendedReply()
+  const placeOf = (route: number, index: number) => {
+    const { longitude, latitude } = routes[route].checkpoints[index]
+    return [longitude, latitude]
+  }
+  const taggedAt = (index: number) => ({
+    ...weather,
+    recommendation: { ...weather.recommendation, tag_checkpoint_index: index },
+  })
+
+  test('comes with the weather, on the checkpoint that the reply names', () => {
+    const { rerender } = render(<TripMap {...props} />, { wrapper: StrictMode })
+    expect(tags).toEqual([])
+
+    rerender(<TripMap {...props} weather={weather} />)
+
+    expect(tags).toHaveLength(1)
+    expect(tags[0].map).toBe(maps.find(({ isRemoved }) => !isRemoved))
+    expect(tags[0].place).toEqual(placeOf(1, 6))
+    const { element } = tags[0].options
+    expect(element.textContent).toBe('Recommended')
+    // Or it would keep taps and drags from the map.
+    expect(element.style.pointerEvents).toBe('none')
+  })
+
+  test('stays the same one when another route is selected or the background changes', () => {
+    const { rerender } = render(<TripMap {...props} weather={weather} />)
+    const [tag] = tags
+
+    rerender(<TripMap {...props} weather={weather} selectedRouteId="route-3" />)
+    rerender(
+      <TripMap {...props} weather={weather} background={{ ...PLAIN_STYLE, name: 'Another' }} />,
+    )
+
+    expect(tags).toHaveLength(1)
+    expect(tags[0]).toBe(tag)
+    expect(tag.place).toEqual(placeOf(1, 6))
+  })
+
+  test('is not there when no route is recommended', () => {
+    render(<TripMap {...props} weather={madeUpWeatherReply(routes)} />)
+    expect(tags).toEqual([])
+  })
+
+  test('is removed with its map', () => {
+    const { unmount } = render(<TripMap {...props} weather={weather} />)
+    expect(tags).toHaveLength(1)
+    unmount()
+    expect(tags).toEqual([])
+  })
+
+  // As if the map were upside down, so the roads go down to the east and not up.
+  const flipped = routes.map((route) => ({
+    ...route,
+    checkpoints: route.checkpoints.map((checkpoint) => ({
+      ...checkpoint,
+      latitude: 75 - checkpoint.latitude,
+      line: checkpoint.line.map(([east, north]): [number, number] => [east, 75 - north]),
+    })),
+  }))
+  const last = routes[1].checkpoints.length - 1
+  // The corner of the tag that is at the checkpoint.
+  test.each([
+    ['below and east of a road that goes up to the east', routes, 6, 'top-left'],
+    ['above and west of it near the eastern edge', routes, last, 'bottom-right'],
+    ["above it near the bottom, where the map's credits are", routes, 0, 'bottom-left'],
+    ['above and east of a road that goes down to the east', flipped, 6, 'bottom-left'],
+    ['below and west of it near the eastern edge', flipped, 15, 'top-right'],
+  ])('is %s', (_where, trip, index, anchor) => {
+    render(<TripMap {...props} routes={trip} weather={taggedAt(index)} />)
+    expect(tags[0].options.anchor).toBe(anchor)
   })
 })
 

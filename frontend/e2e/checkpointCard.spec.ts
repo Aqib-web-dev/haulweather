@@ -11,6 +11,7 @@ import {
   expectView,
   firstView,
   levelPixels,
+  loseAndRestoreGraphics,
   map,
   pixelOf,
   tap,
@@ -119,14 +120,7 @@ test('keeps the colours when the graphics are lost and come back', async ({ page
   await openScoredTrip(page)
   await expectLineLevels(page, 1, levelsOf(1))
 
-  await map(page).evaluate(async (canvas: HTMLCanvasElement) => {
-    const graphics = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
-    const isLost = new Promise((resolve) => canvas.addEventListener('webglcontextlost', resolve))
-    graphics.loseContext()
-    await isLost
-    await new Promise((resolve) => setTimeout(resolve))
-    graphics.restoreContext()
-  })
+  await loseAndRestoreGraphics(page)
 
   await expectView(page, firstView)
   await expectLineLevels(page, 1, levelsOf(1))
@@ -229,7 +223,7 @@ test('opens a card with the words of the list, asks for nothing, and closes', as
   const [cause, arrival] = words.split('\n')
   const { cause_text } = weather.routes[0].checkpoints[8]
   expect([cause, arrival]).toEqual([cause_text, routes[0].checkpoints[8].arrival_text])
-  const row = page.getByRole('main').getByRole('list').getByRole('listitem').nth(8)
+  const row = page.getByRole('list').last().getByRole('listitem').nth(8)
   expect((await row.innerText()).split('\n')).toEqual(expect.arrayContaining([cause, arrival]))
   // The keyboard goes on from the map.
   await expect(map(page)).toBeFocused()

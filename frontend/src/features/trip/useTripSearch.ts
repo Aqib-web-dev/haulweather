@@ -31,7 +31,8 @@ export type SearchError = {
 export type TripSearch = {
   step: 'idle' | 'routes' | 'backups' | 'weather' | 'ready'
   routes: TruckRoute[]
-  // The first route's until the driver chooses one. Undefined while there are no routes.
+  // The driver's choice, even one made before the weather was there. Until there is one, the best
+  // route's, or before the weather the first route's. Undefined while there are no routes.
   selectedRouteId?: string
   heatmapGrid?: HeatmapGrid
   extraTimeTexts: Record<string, string>
@@ -176,7 +177,8 @@ export function useTripSearch(): TripSearch {
   return {
     step: findStep(),
     routes,
-    selectedRouteId: selectedRouteId ?? routes[0]?.id,
+    // The recommended route, if there is one, is always the first in the order.
+    selectedRouteId: selectedRouteId ?? weather?.route_order[0] ?? routes[0]?.id,
     heatmapGrid: latestReply?.heatmap_grid,
     extraTimeTexts: latestReply?.extra_time_texts ?? {},
     routeCountNote: haveBackupsFailed

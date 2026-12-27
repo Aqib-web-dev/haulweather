@@ -124,6 +124,11 @@ def snow_level(snow_in: float | None) -> Level:
     return _level_below_no_travel(snow_in, 0.5, 1.0, 2.0)
 
 
+def level_name(level: Level) -> str:
+    """Such as "No Travel"."""
+    return level.name.replace("_", " ").title()
+
+
 def overall_level(wind: Level, rain: Level, snow: Level) -> Level:
     levels = (wind, rain, snow)
     if Level.NO_TRAVEL in levels:
@@ -175,7 +180,7 @@ def cause_text(readings: Readings, load_lb: int) -> str:
     rain = rain_level(readings.rain_in)
     snow = snow_level(readings.snow_in)
     level = overall_level(wind, rain, snow)
-    name = level.name.replace("_", " ").title()
+    name = level_name(level)
     if level == Level.LOW:
         return name
     if level == Level.UNKNOWN:

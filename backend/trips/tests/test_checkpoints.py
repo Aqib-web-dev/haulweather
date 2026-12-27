@@ -284,6 +284,11 @@ class TextTests(SimpleTestCase):
         self.assertEqual(hours_text(7.96 * HOUR), "8 h")
         self.assertEqual(hours_text(0), "0 h")
 
+    def test_half_a_tenth_of_an_hour_rounds_up(self):
+        self.assertEqual(hours_text(1.25 * HOUR), "1.3 h")
+        self.assertEqual(hours_text(1.45 * HOUR), "1.5 h")  # held as a hair under 1.45
+        self.assertEqual(hours_text(5220 - 0.000001), "1.5 h")  # arrivals are to the microsecond
+
     def test_each_arrival_uses_the_zone_at_the_checkpoint(self):
         route = TruckRoute(
             points=[(32.7767, -96.797), (31.7619, -106.485)],  # Dallas, El Paso

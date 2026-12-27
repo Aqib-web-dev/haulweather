@@ -4,6 +4,7 @@ import Stack from '@mui/material/Stack'
 import { ThemeProvider } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
 import MapArea from '../features/map/MapArea'
+import RecommendationCard from '../features/results/RecommendationCard'
 import Results from '../features/results/Results'
 import SearchProgress from '../features/trip/SearchProgress'
 import { useTripSearch } from '../features/trip/useTripSearch'
@@ -34,7 +35,11 @@ export default function App() {
             haulweather
           </Typography>
           <TripForm serverError={search.error} isPlanning={isPlanning} />
-          <SearchProgress {...search} />
+          {/* Together, so that the empty card leaves no gap. */}
+          <Box>
+            <SearchProgress {...search} />
+            <RecommendationCard weather={search.weather} />
+          </Box>
         </Stack>
         <Box sx={{ gridColumn: { md: 2 }, gridRow: { md: '1 / span 2' } }}>
           <MapArea />

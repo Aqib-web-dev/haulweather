@@ -29,7 +29,7 @@ Tick an item only after its proof has been run and the result shown.
 - [x] **WX-2** Work out the truck's estimated arrival time at each checkpoint. (Q16, Q29)
   - Proof: unit test of ETAs on a route with known leg times, with a slow part and a fast part, with a checkpoint inside a long gap between two TomTom times, and with trips just under, exactly at and just over 11 hours of driving. Also the place and start time of each rest.
   - Proof: unit tests that the time zone function gives the right zone for places in each US zone, that swapped coordinates raise an error for both Denver (empty answer) and Miami (an Antarctica zone), and that 10 hours after 8 PM on 13 March 2027 in Dallas is 7 AM, not 6 AM.
-- [ ] **WX-3** Use the forecast for each checkpoint's arrival time. (Q6, Q7, Q15, Q26)
+- [x] **WX-3** Use the forecast for each checkpoint's arrival time. (Q6, Q7, Q15, Q26)
   - Proof: unit tests that a checkpoint gets the forecast for its ETA, not for departure, that 2:20 uses 3:00, that exactly 3:00 uses 3:00, and that a checkpoint in a different time zone from the origin uses the right hour. The test forecast changes every hour, so rounding down fails.
   - Proof: unit tests that 1,151 forecasts can be saved and all read back, that a forecast is still there after 2 hours, that changing the departure day makes no new weather calls, that 16 days are always fetched, that a partly fetched batch returns no levels, averages or recommendation, and that when Open-Meteo says a limit is hit the app waits and retries, then says the service is busy after 3 waits.
   - Proof: page tests that it asks again after the wait the server sent, and stops asking when the weather is complete, has failed or is cancelled.
@@ -51,13 +51,13 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Recommendation
 
-- [ ] **REC-1** Prefer the route with the fewest Severe miles. (Q5, Q10, Q12)
+- [x] **REC-1** Prefer the route with the fewest Severe miles. (Q5, Q10, Q12)
   - Proof: unit test where only Severe miles differ, one where later rules disagree, and one where 0 beats 0.3 and 0.3 beats 1.
-- [ ] **REC-2** Then prefer the fewest High miles. (Q10)
+- [x] **REC-2** Then prefer the fewest High miles. (Q10)
   - Proof: unit test with Severe miles tied, and one where 0 High miles beats 0.3 and 0.3 beats 1.
-- [ ] **REC-3** Then prefer the lowest average risk. (Q13)
+- [x] **REC-3** Then prefer the lowest average risk. (Q13)
   - Proof: unit test with Severe and High miles tied, and one where a longer route wins with the same Moderate miles and the message says so.
-- [ ] **REC-4** Then prefer the shortest travel time. (Q12, Q16)
+- [x] **REC-4** Then prefer the shortest travel time. (Q12, Q16)
   - Proof: unit test with the first three tied, and one for each trade-off message case listed in section 13 of the spec.
 
 ## Map
@@ -377,3 +377,16 @@ Each one has a safe answer in place, so the build carries on. Change any of them
 3. **Cancel while the weather is being checked.** The routes are already on the page by then.
    For now Cancel clears them, as it does earlier in a search, and the form keeps its text. The
    other choice is to keep the routes and stop only the weather.
+4. **Extra miles at a milder level.** The reason names the worst level the recommended route
+   avoids, and any level worse than that where it has more. It doesn't mention extra miles at
+   a milder level. So it can say "avoids 50 Severe miles" when the route also has 375 more
+   High miles. The summaries show both, and the order of the routes is right (Q12). The other
+   choice is to add them, like "avoids 50 Severe miles, but has 375 more High miles".
+5. **Routes that tie on screen.** Severe and unknown miles are added before rounding, so two
+   routes can show the same miles while one has slightly fewer. The reason then says so: "Its
+   Severe miles and miles with no weather data add up to slightly fewer before rounding". The
+   words are ours. It never came up in about 370,000 made-up trips with real spacing.
+6. **Where the map's route summary sits.** It is a line along the map's top edge, not drawn
+   over the map, so it never hides a route, the legend or an open checkpoint card. At 320 px
+   there is no room over the map beside an open card. The other choice is to draw it over the
+   map, where it covers part of it (Q35).

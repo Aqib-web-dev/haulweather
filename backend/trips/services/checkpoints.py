@@ -3,6 +3,7 @@
 from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from math import ceil
 
@@ -134,9 +135,22 @@ def find_rests(route: TruckRoute, depart_at: datetime) -> list[Rest]:
     return rests
 
 
+def half_up(value: float, places: int) -> Decimal:
+    """The value as we show it, with halves rounded up.
+
+    All shown miles, hours and average risks are rounded here. Weather readings are not: see
+    `_agreeing_number` in risk.py.
+
+    A sum can leave a half a hair short, like 2.4999999999999996, so it is first rounded to 6
+    places, far below anything we show.
+    """
+    exact = Decimal(str(value)).quantize(Decimal("0.000001"), ROUND_HALF_UP)
+    return exact.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
+
+
 def hours_number(seconds: float) -> str:
     """Such as "1.5", or "8" with no ".0"."""
-    return f"{seconds / 3600:.1f}".removesuffix(".0")
+    return str(half_up(seconds / 3600, 1)).removesuffix(".0")
 
 
 def hours_text(seconds: float) -> str:

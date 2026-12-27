@@ -1,3 +1,4 @@
+import type { Level } from '../common/levels'
 import type { Trip } from '../features/trip/tripSlice'
 import type {
   BackupsReply,
@@ -6,6 +7,7 @@ import type {
   HeatmapGrid,
   LongitudeLatitude,
   RoutesReply,
+  RouteWeather,
   TruckRoute,
   Weather,
 } from './tripApi'
@@ -234,16 +236,163 @@ const LEVEL_WEATHER: CheckpointWeather[] = [
   snow_text,
 }))
 
-// The finished weather for these routes. The levels take turns, and each route starts on another.
+type MadeUpWeather = {
+  levelAt: (route: number, checkpoint: number) => Level
+  // For each route, the miles at each level from the worst to low, then unknown.
+  routes: {
+    average: string
+    miles: [number, number, number, number, number, number]
+    missing?: string
+    ruledOut?: string
+  }[]
+}
+
+const LEVELS_IN_ORDER: Level[] = ['no_travel', 'severe', 'high', 'moderate', 'low', 'unknown']
+
+function routesWeather(
+  routes: { id: string; checkpoints: unknown[] }[],
+  { levelAt, routes: texts }: MadeUpWeather,
+): RouteWeather[] {
+  return routes.map(({ id, checkpoints }, route) => {
+    const { average, miles, missing, ruledOut } = texts[route]
+    return {
+      id,
+      average_text: average,
+      short_average_text: average.replace(/^Average/, 'average'),
+      miles_by_level: LEVELS_IN_ORDER.map((level, index) => ({
+        level,
+        miles_text: `${milesText(miles[index])} miles`,
+      })),
+      missing_text: missing ? `Weather missing for ${missing} miles` : null,
+      ruled_out_text: ruledOut ? `Ruled out because ${ruledOut}` : null,
+      checkpoints: checkpoints.map(
+        (_checkpoint, index) =>
+          LEVEL_WEATHER.find(({ level }) => level === levelAt(route, index))!,
+      ),
+    }
+  })
+}
+
+// Such as "Route 1 was ruled out because ..." for each route.
+const whyNone = (routes: unknown[], { routes: texts }: MadeUpWeather) => [
+  ...texts
+    .slice(0, routes.length)
+    .map(({ ruledOut }, index) => `Route ${index + 1} was ruled out because ${ruledOut}`),
+  'Try another departure time',
+]
+
+// The texts below are what the back end says for madeUpRoutesReply's routes with these levels.
+const NONE_SAFE: MadeUpWeather = {
+  levelAt: (route, checkpoint) => LEVEL_WEATHER[(route + checkpoint) % LEVEL_WEATHER.length].level,
+  routes: [
+    {
+      average: 'Average risk 3.1 of 5, between High and Severe. 150 unknown miles counted as Severe',
+      miles: [150, 150, 159, 184, 175, 150],
+      missing: '150 of 968',
+      ruledOut: 'it has 150 No Travel miles',
+    },
+    {
+      average: 'Average risk 3.1 of 5, between High and Severe. 150 unknown miles counted as Severe',
+      miles: [150, 166, 191, 175, 150, 150],
+      missing: '150 of 983',
+      ruledOut: 'it has 150 No Travel miles',
+    },
+    {
+      average: 'Average risk 3.3 of 5, between High and Severe. 157 unknown miles counted as Severe',
+      miles: [182, 200, 175, 150, 150, 157],
+      missing: '157 of 1,014',
+      ruledOut: 'it has 182 No Travel miles',
+    },
+  ],
+}
+
+const SECOND_IS_BEST: MadeUpWeather = {
+  levelAt(route, checkpoint) {
+    const others: Record<number, Level>[] = [
+      { 5: 'severe', 6: 'severe', 7: 'severe' },
+      { 5: 'unknown', 8: 'moderate', 9: 'moderate', 10: 'moderate' },
+      { 9: 'no_travel', 10: 'high' },
+    ]
+    return others[route][checkpoint] ?? 'low'
+  },
+  routes: [
+    {
+      average: 'Average risk 1.5 of 5, between Low and Moderate',
+      miles: [0, 150, 0, 0, 818, 0],
+    },
+    {
+      average: 'Average risk 1.3 of 5, between Low and Moderate. 50 unknown miles counted as Severe',
+      miles: [0, 0, 0, 150, 783, 50],
+      missing: '50 of 983',
+    },
+    {
+      average: 'Average risk 1.3 of 5, between Low and Moderate',
+      miles: [50, 0, 50, 0, 914, 0],
+      ruledOut: 'it has 50 No Travel miles',
+    },
+  ],
+}
+
+const ALL_MISSING: MadeUpWeather = {
+  levelAt: () => 'unknown',
+  routes: [968, 983, 1014].map((miles) => ({
+    average: 'Not enough weather data',
+    miles: [0, 0, 0, 0, 0, miles],
+    missing: `${milesText(miles)} of ${milesText(miles)}`,
+    ruledOut: `weather is missing for ${milesText(miles)} of its ${milesText(miles)} miles`,
+  })),
+}
+
+// The finished weather for these routes. The levels take turns, and each route starts on another,
+// so each has No Travel miles and none is recommended.
 export function madeUpWeatherReply(routes: { id: string; checkpoints: unknown[] }[]): Weather {
   return {
     status: 'done',
     runs_past_forecast_note: null,
-    routes: routes.map(({ id, checkpoints }, route) => ({
-      id,
-      checkpoints: checkpoints.map(
-        (_checkpoint, index) => LEVEL_WEATHER[(route + index) % LEVEL_WEATHER.length],
-      ),
-    })),
+    route_order: routes.map(({ id }) => id),
+    recommendation: {
+      route_id: null,
+      headline: 'No safe route for this departure time',
+      reasons: whyNone(routes, NONE_SAFE),
+      tag_checkpoint_index: null,
+    },
+    routes: routesWeather(routes, NONE_SAFE),
+  }
+}
+
+// The weather for all 3 made-up routes, with the second recommended and the third ruled out.
+export function madeUpRecommendedReply(): Weather {
+  return {
+    status: 'done',
+    runs_past_forecast_note: null,
+    route_order: ['route-2', 'route-1', 'route-3'],
+    recommendation: {
+      route_id: 'route-2',
+      headline: 'Route 2 is recommended',
+      reasons: [
+        '1 hour longer than the fastest route, avoids 150 Severe miles',
+        'Weather is missing for 50 miles of this route',
+      ],
+      tag_checkpoint_index: 6,
+    },
+    routes: routesWeather(madeUpRoutes(3), SECOND_IS_BEST),
+  }
+}
+
+// The weather for all 3 made-up routes, with every reading missing.
+export function madeUpMissingReply(): Weather {
+  const routes = madeUpRoutes(3)
+  return {
+    status: 'done',
+    runs_past_forecast_note:
+      "The forecast doesn't reach the end of this trip. Try leaving earlier.",
+    route_order: routes.map(({ id }) => id),
+    recommendation: {
+      route_id: null,
+      headline: 'No route can be recommended',
+      reasons: whyNone(routes, ALL_MISSING),
+      tag_checkpoint_index: null,
+    },
+    routes: routesWeather(routes, ALL_MISSING),
   }
 }

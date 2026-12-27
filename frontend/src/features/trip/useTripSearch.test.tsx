@@ -3,11 +3,12 @@ import { StrictMode, type ReactNode } from 'react'
 import { Provider } from 'react-redux'
 import {
   madeUpBackupsReply,
+  madeUpRecommendedReply,
   madeUpRoutesReply,
   madeUpTrip,
   madeUpWeatherReply,
 } from '../../api/madeUpReplies'
-import type { TruckRoute } from '../../api/tripApi'
+import type { TruckRoute, Weather } from '../../api/tripApi'
 import { makeStore } from '../../app/store'
 import { openCheckpoint, selectRoute } from './tripSlice'
 import { planTrip, useTripSearch } from './useTripSearch'
@@ -448,6 +449,54 @@ test('selects the first route until another is chosen, and again after a new sea
   await plan()
   await answer(2, madeUpRoutesReply(3))
   expect(search.current.selectedRouteId).toBe('route-1')
+})
+
+describe('once the weather is there', () => {
+  const recommended = madeUpRecommendedReply()
+  const noneRecommended: Weather = {
+    ...madeUpWeatherReply(madeUpRoutesReply(3).routes),
+    route_order: ['route-3', 'route-1', 'route-2'],
+  }
+
+  async function openBeforeWeather() {
+    isWeatherHeld = true
+    const page = openPage()
+    await page.plan()
+    await answer(0, madeUpRoutesReply(3))
+    expect(page.search.current.selectedRouteId).toBe('route-1')
+    const answerWeather = async (weather: Weather) => {
+      weatherSent[0].answer(Response.json(weather))
+      await settle()
+    }
+    return { ...page, answerWeather }
+  }
+
+  test.each([
+    ['the recommended route', recommended, 'route-2'],
+    ['the first in order when none is recommended', noneRecommended, 'route-3'],
+  ])('selects %s, and leaves the routes as they were', async (_what, weather, selected) => {
+    const { search, answerWeather } = await openBeforeWeather()
+    const { routes } = search.current
+
+    await answerWeather(weather)
+
+    expect(search.current.selectedRouteId).toBe(selected)
+    // The map would draw and fit them again.
+    expect(search.current.routes).toBe(routes)
+  })
+
+  test.each([
+    ['another route', selectRoute('route-3'), 'route-3'],
+    ['the route that was already selected', selectRoute('route-1'), 'route-1'],
+    ['a checkpoint', openCheckpoint({ routeId: 'route-3', index: 2 }), 'route-3'],
+  ])('keeps the choice of a driver who tapped %s', async (_what, choice, selected) => {
+    const { store, search, answerWeather } = await openBeforeWeather()
+    act(() => void store.dispatch(choice))
+
+    await answerWeather(recommended)
+
+    expect(search.current.selectedRouteId).toBe(selected)
+  })
 })
 
 test('sends each request once when two parts of the page use the search', async () => {

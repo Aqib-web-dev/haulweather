@@ -151,10 +151,32 @@ class DoneTests(WeatherApiCase):
             response.json(),
             {
                 "status": "done",
+                "route_order": ["route-1"],
                 "runs_past_forecast_note": None,
+                "recommendation": {
+                    "route_id": None,
+                    "headline": "No safe route for this departure time",
+                    "reasons": [
+                        "Route 1 was ruled out because it has 13 No Travel miles",
+                        "Try another departure time",
+                    ],
+                    "tag_checkpoint_index": None,
+                },
                 "routes": [
                     {
                         "id": "route-1",
+                        "average_text": "Average risk 4.5 of 5, between Severe and No Travel",
+                        "short_average_text": "average risk 4.5 of 5, between Severe and No Travel",
+                        "miles_by_level": [
+                            {"level": "no_travel", "miles_text": "13 miles"},
+                            {"level": "severe", "miles_text": "13 miles"},
+                            {"level": "high", "miles_text": "0 miles"},
+                            {"level": "moderate", "miles_text": "0 miles"},
+                            {"level": "low", "miles_text": "0 miles"},
+                            {"level": "unknown", "miles_text": "0 miles"},
+                        ],
+                        "missing_text": None,
+                        "ruled_out_text": "Ruled out because it has 13 No Travel miles",
                         "checkpoints": [
                             {
                                 "level": "severe",
@@ -177,6 +199,82 @@ class DoneTests(WeatherApiCase):
                 ],
             },
         )
+
+    def test_recommends_a_route_and_ranks_the_rest(self):
+        # One place for each kind of weather, and a road north of the others for the second route.
+        calm, bend, windy, stormy = (40, -100), (41, -99.5), (42, -100), (43, -100)
+        self.forecasts = {42: weather(gusts=[50]), 43: weather(gusts=[60])}
+
+        def through(number, hours, *places):
+            stops = [checkpoint(20 * mile, place=place) for mile, place in enumerate(places)]
+            length = stops[-1]["mile"]
+            return route(number, stops, distance_miles=length, driving_seconds=hours * 3600)
+
+        reply = self.ask_done(
+            [
+                through(1, 1, calm, stormy, calm),
+                through(2, 2.5, calm, bend, calm, calm),
+                through(3, 2, calm, windy, calm),
+            ]
+        )
+
+        self.assertEqual(reply["route_order"], ["route-2", "route-3", "route-1"])
+        self.assertEqual(
+            reply["recommendation"],
+            {
+                "route_id": "route-2",
+                "headline": "Route 2 is recommended",
+                "reasons": ["1.5 hours longer than the fastest route, avoids 20 No Travel miles"],
+                "tag_checkpoint_index": 1,
+            },
+        )
+        self.assertEqual(
+            [each["id"] for each in reply["routes"]], ["route-1", "route-2", "route-3"]
+        )
+        self.assertEqual(
+            [each["ruled_out_text"] for each in reply["routes"]],
+            ["Ruled out because it has 20 No Travel miles", None, None],
+        )
+        self.assertEqual(reply["routes"][1]["average_text"], "Average risk 1.0 of 5, Low")
+
+    def test_a_tie_is_settled_by_the_number_whatever_order_the_routes_are_sent_in(self):
+        reply = self.ask_done([route(3), route(1), route(2)])
+
+        self.assertEqual(reply["route_order"], ["route-1", "route-2", "route-3"])
+        self.assertEqual(reply["recommendation"]["route_id"], "route-1")
+        self.assertEqual(reply["recommendation"]["reasons"], ["It is also the fastest route"])
+
+    def test_rest_counts_in_the_total_time(self):
+        reply = self.ask_done([route(1, rest_seconds=36_000), route(2, driving_seconds=7200)])
+
+        self.assertEqual(reply["recommendation"]["route_id"], "route-2")
+
+    def test_nothing_is_recommended_when_all_the_weather_is_missing(self):
+        self.usual_forecast = weather(gusts=[None])
+
+        reply = self.ask_done([route(1), route(2)])
+
+        self.assertEqual(reply["route_order"], ["route-1", "route-2"])
+        self.assertEqual(
+            reply["recommendation"],
+            {
+                "route_id": None,
+                "headline": "No route can be recommended",
+                "reasons": [
+                    "Route 1 was ruled out because weather is missing for 26 of its 26 miles",
+                    "Route 2 was ruled out because weather is missing for 26 of its 26 miles",
+                    "Try another departure time",
+                ],
+                "tag_checkpoint_index": None,
+            },
+        )
+        for each in reply["routes"]:
+            self.assertEqual(each["average_text"], "Not enough weather data")
+            self.assertEqual(each["short_average_text"], "Not enough weather data")
+            self.assertEqual(each["missing_text"], "Weather missing for 26 of 26 miles")
+            self.assertEqual(
+                each["miles_by_level"][-1], {"level": "unknown", "miles_text": "26 miles"}
+            )
 
     def test_each_checkpoint_has_the_weather_for_its_arrival(self):
         # All at the same place, so only the time can tell them apart.

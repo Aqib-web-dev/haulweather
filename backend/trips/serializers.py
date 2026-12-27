@@ -15,13 +15,29 @@ from trips.services.checkpoints import (
     build_checkpoints,
     cut_lines,
     find_rests,
+    half_up,
     hours_text,
     rest_seconds,
 )
 from trips.services.heatmap import grid_points
-from trips.services.recommendation import route_id
+from trips.services.recommendation import (
+    NAMED_LEVELS,
+    RouteScore,
+    average_text,
+    miles_text,
+    missing_text,
+    rank_routes,
+    recommend,
+    route_id,
+    ruled_out_text,
+    score_route,
+    short_average_text,
+    tag_checkpoint_index,
+)
 from trips.services.risk import (
     Forecast,
+    Level,
+    Readings,
     cause_text,
     gust_number,
     level_with_load,
@@ -297,20 +313,13 @@ def _line_reply(points: list[Point]) -> list[list[float]]:
     return [[longitude, latitude] for latitude, longitude in points]
 
 
-def _miles_text(miles: float) -> str:
-    if miles < 1:
-        return "<1 mile"
-    whole = f"{miles:,.0f}"
-    return f"{whole} mile{'' if whole == '1' else 's'}"
-
-
 def _checkpoint_reply(checkpoint: Checkpoint, line: list[Point], depart_at: datetime) -> dict:
     return {
         "mile": checkpoint.mile,
         "latitude": checkpoint.latitude,
         "longitude": checkpoint.longitude,
         "arrive_at": time_reply(checkpoint.arrive_at),
-        "mile_text": f"Mile {checkpoint.mile:,.0f}",
+        "mile_text": f"Mile {half_up(checkpoint.mile, 0):,}",
         "arrival_text": arrival_text(checkpoint, depart_at),
         "line": _line_reply(line),
     }
@@ -328,7 +337,7 @@ def _route_reply(route: TruckRoute, number: int, interval_miles: int, depart_at:
         "distance_miles": route.distance_miles,
         "driving_seconds": route.driving_seconds,
         "rest_seconds": resting,
-        "distance_text": _miles_text(route.distance_miles),
+        "distance_text": miles_text(route.distance_miles),
         "time_text": time_text,
         "total_text": f"{hours_text(route.driving_seconds + resting)} total",
         "checkpoints": [
@@ -411,10 +420,9 @@ def _reading_text(value: float | None, number: Callable[[float], str], unit: str
     return "Missing" if value is None else f"{number(value)} {unit}"
 
 
-def _checkpoint_weather(forecast: Forecast, arrive_at: datetime, load_lb: int) -> dict:
-    readings = forecast.readings_at(arrive_at)
+def _checkpoint_weather(readings: Readings, level: Level, load_lb: int) -> dict:
     return {
-        "level": level_with_load(readings, load_lb).name.lower(),
+        "level": level.name.lower(),
         "cause_text": cause_text(readings, load_lb),
         "gust_text": _reading_text(readings.gust_mph, gust_number, "mph"),
         "wind_text": _reading_text(readings.wind_mph, wind_number, "mph"),
@@ -431,20 +439,58 @@ def checkpoint_places(routes: list[dict]) -> list[Point]:
     ]
 
 
+def _score_reply(score: RouteScore) -> dict:
+    return {
+        "id": score.route_id,
+        "average_text": average_text(score),
+        "short_average_text": short_average_text(score),
+        "miles_by_level": [
+            {"level": level.name.lower(), "miles_text": miles_text(score.miles_by_level[level])}
+            for level in (*NAMED_LEVELS, Level.LOW, Level.UNKNOWN)
+        ],
+        "missing_text": missing_text(score),
+        "ruled_out_text": ruled_out_text(score),
+    }
+
+
+def _recommendation_reply(routes: list[dict], scores: list[RouteScore]) -> dict:
+    best = recommend(scores)
+    tag_index = None
+    if best.route_id:
+        (best_route,) = [route for route in routes if route["id"] == best.route_id]
+        others = [route for route in routes if route is not best_route]
+        tag_index = tag_checkpoint_index(best_route, others)
+    return {
+        "route_id": best.route_id,
+        "headline": best.headline,
+        "reasons": best.reasons,
+        "tag_checkpoint_index": tag_index,
+    }
+
+
 def weather_reply(routes: list[dict], forecasts: list[Forecast], load_lb: int) -> dict:
     """The forecasts are for `checkpoint_places`, in the same order."""
     remaining = iter(forecasts)
     runs_past = False
-    replies = []
+    scores, replies = [], []
     for route in routes:
-        checkpoints = []
+        levels, checkpoints = [], []
         for checkpoint in route["checkpoints"]:
             forecast, arrive_at = next(remaining), checkpoint["arrive_at"]
             runs_past = runs_past or forecast.ends_before(arrive_at)
-            checkpoints.append(_checkpoint_weather(forecast, arrive_at, load_lb))
-        replies.append({"id": route["id"], "checkpoints": checkpoints})
+            readings = forecast.readings_at(arrive_at)
+            level = level_with_load(readings, load_lb)
+            levels.append(level)
+            checkpoints.append(_checkpoint_weather(readings, level, load_lb))
+        score = score_route(route, levels)
+        scores.append(score)
+        replies.append({**_score_reply(score), "checkpoints": checkpoints})
+    # By number, so that on a tie the fastest route is the one in `extra_time_texts`.
+    scores.sort(key=lambda score: score.route_id)
     return {
         "status": "done",
+        "route_order": [score.route_id for score in rank_routes(scores)],
         "runs_past_forecast_note": PAST_FORECAST if runs_past else None,
+        "recommendation": _recommendation_reply(routes, scores),
         "routes": replies,
     }

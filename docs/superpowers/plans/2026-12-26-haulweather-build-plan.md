@@ -164,7 +164,7 @@ All JSON is `snake_case`. Times are UTC text such as `2026-12-28T20:20:00Z`. Lin
 | `Forecast` | `services/risk.py` | `start_at`, then arrays `gust_mph, wind_mph, rain_in, showers_in, snow_in` |
 | `Readings` | `services/risk.py` | `gust_mph, wind_mph, rain_in, snow_in`, each a number or `None` |
 | `Level` | `services/risk.py` | `IntEnum`: `UNKNOWN 0, LOW 1, MODERATE 2, HIGH 3, SEVERE 4, NO_TRAVEL 5`. The page gets the lowercase name, and heatmap digits use the number |
-| `RouteScore` | `services/recommendation.py` | `route_id, distance_miles, total_seconds, miles_by_level, average, unknown_share` |
+| `RouteScore` | `services/recommendation.py` | `route_id, name, distance_miles, total_seconds, miles_by_level, average, unknown_share` |
 
 ### `GET /api/places?text=dallas`
 
@@ -805,7 +805,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - `shown_miles(miles)`: "0", "<1", then whole miles, with halves rounded up. `average_text(score)` and `short_average_text(score)`.
 - All rounding is here, with `Decimal` and halves up. That includes the hours, extra time and miles texts Task 2.5 made in `checkpoints.py`, `recommendation.py` and `serializers.py`: give each one shared function, so a route's length always matches its totals.
 
-- [ ] Tests first:
+- [x] Tests first:
 
 | Case | Expected |
 |---|---|
@@ -817,7 +817,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 | 25.01% and 100% unknown | "Not enough weather data" |
 | Missing text | "Weather missing for 40 of 310 miles" |
 
-- [ ] Run BE-TEST `trips.tests.test_recommendation`, see it fail, write the code, see it pass.
+- [x] Run BE-TEST `trips.tests.test_recommendation`, see it fail, write the code, see it pass.
 
 ### Task 5.2: Ranking and wording
 
@@ -827,8 +827,8 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - `recommend(scores) -> Recommendation`: `route_id, headline, reasons`.
 - `tag_checkpoint_index(route, others) -> int`: the checkpoint furthest from the lines through the other routes' checkpoints. The middle one for a single route.
 
-- [ ] Ranking tests first: each rule with the earlier ones tied. Severe wins even when High, average and time disagree. 0 beats 0.3, and 0.3 beats 1, for Severe and High. 10.2 and 10.4 Severe miles tie. Unknown miles are added to Severe. 0.3 No Travel miles rules a route out. 25% unknown is allowed and 25.01% isn't.
-- [ ] Wording tests first, one each. The fastest is the shortest total time of all routes, ruled out or not:
+- [x] Ranking tests first: each rule with the earlier ones tied. Severe wins even when High, average and time disagree. 0 beats 0.3, and 0.3 beats 1, for Severe and High. 10.2 and 10.4 Severe miles tie. Unknown miles are added to Severe. 0.3 No Travel miles rules a route out. 25% unknown is allowed and 25.01% isn't.
+- [x] Wording tests first, one each. The fastest is the shortest total time of all routes, ruled out or not:
 
 | Case | The reasons include |
 |---|---|
@@ -848,9 +848,9 @@ Keep the test app, the test repository and the Worker secret as they are until T
 | Mixed reasons | "No route can be recommended", each reason, and "Try another departure time" |
 | One mile | "1 Severe mile", not "1 Severe miles" |
 
-- [ ] Tag tests first: the point furthest from the others, and the middle for one route.
-- [ ] Run BE-TEST `trips.tests.test_recommendation`, see the new tests fail, write the code, see them pass.
-- [ ] Add the results to the weather reply in `backend/trips/views.py`, with tests in `backend/trips/tests/test_weather_api.py`: the reply now matches section 3 in full. With all weather missing, no route is recommended.
+- [x] Tag tests first: the point furthest from the others, and the middle for one route.
+- [x] Run BE-TEST `trips.tests.test_recommendation`, see the new tests fail, write the code, see them pass.
+- [x] Add the results to the weather reply in `backend/trips/views.py`, with tests in `backend/trips/tests/test_weather_api.py`: the reply now matches section 3 in full. With all weather missing, no route is recommended.
 
 ### Task 5.3: Recommendation and summaries on the page
 
@@ -861,9 +861,9 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - `RouteSummaryCard` is always on the map: total time, miles and average risk of the selected route.
 - **Loading:** "Checking weather" in the summaries and the card, and no recommendation. **Missing:** "Not enough weather data", with no Retry, and the leave-earlier sentence only when the server sends it.
 
-- [ ] Tests first: every text comes from the reply. The summary card matches the full summary and changes with the selected route. The tag is at the right checkpoint, stays when another route is selected, and is absent when nothing is recommended. Partly and fully missing weather show no Retry. While waiting there is no recommendation.
-- [ ] Browser test: screenshots at 375 px with the summary card not covering the legend or map buttons, and at 1280 px.
-- [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
+- [x] Tests first: every text comes from the reply. The summary card matches the full summary and changes with the selected route. The tag is at the right checkpoint, stays when another route is selected, and is absent when nothing is recommended. Partly and fully missing weather show no Retry. While waiting there is no recommendation.
+- [x] Browser test: screenshots at 375 px with the summary card not covering the legend or map buttons, and at 1280 px.
+- [x] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
 ### How to check it (in Browser testing)
 
@@ -873,8 +873,8 @@ Keep the test app, the test repository and the Worker secret as they are until T
 4. Find a trip with bad weather today, with a 45,000 lb load. A route with No Travel miles should be listed last with its reason. If there is none today, use made-up weather and label it "faked".
 5. Seattle to Miami leaving in 10 days, with made-up replies (faked), because only one long trip can be real. Some checkpoints should be grey and say what is missing, like "Unknown: no wind, rain or snow forecast", with the leave-earlier message if the trip runs past the forecast.
 
-- [ ] Repeat the timing in Task 4.0.
-- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Recommend the best route and explain why`.
+- [x] Repeat the timing in Task 4.0.
+- [x] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Recommend the best route and explain why`.
 
 ---
 
@@ -1203,5 +1203,9 @@ The notes from Run 1 were cleared after Stop 1. They are in this file at commit 
   |---|---|---|---|---|---|
   | Task 4.3 | 25 miles, 345 of them | 0.410 s | 0.098 s | 0.508 s | 6.9 s |
   | Task 4.3 | 10 miles, 857 of them | 0.364 s | 0.259 s | 0.622 s | 8.5 s |
+  | Feature 5 | 25 miles, 345 of them | 0.403 s | 0.097 s | 0.500 s | 6.9 s |
+  | Feature 5 | 10 miles, 857 of them | 0.366 s | 0.275 s | 0.641 s | 8.9 s |
+
+  The Feature 5 rows are the last of 3 runs, with the Mac also doing other work. Over the 3 runs the estimates were 6.9 to 7.1 s at 25 miles, and 8.9 to 9.2 s at 10 miles.
 
   About 80 to 85% of the weather's time is reading Open-Meteo's replies, about 0.024 s for each 100 places. This leaves the heatmap about 0.22 s on the Mac at 25 miles, and about 0.11 s at 10 miles. This trip's heatmap has 610 places, so reading their replies alone would take about 0.15 s. Expect the 10-second rule to matter at Task 6.1.

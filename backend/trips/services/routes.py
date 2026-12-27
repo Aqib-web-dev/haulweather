@@ -93,7 +93,7 @@ def offset_to_piece(point: Point, start: Point, end: Point, shrink: float) -> tu
     return north, east
 
 
-def _squared_degrees_apart(point: Point, start: Point, end: Point, shrink: float) -> float:
+def squared_degrees_apart(point: Point, start: Point, end: Point, shrink: float) -> float:
     north, east = offset_to_piece(point, start, end, shrink)
     return north * north + east * east
 
@@ -114,7 +114,7 @@ def simplify(points: list[Point]) -> list[Point]:
         start, end = points[first], points[last]
         farthest, farthest_apart = None, limit
         for index in range(first + 1, last):
-            apart = _squared_degrees_apart(points[index], start, end, shrinks[index])
+            apart = squared_degrees_apart(points[index], start, end, shrinks[index])
             if apart > farthest_apart:
                 farthest, farthest_apart = index, apart
         if farthest is not None:
@@ -177,7 +177,7 @@ def different_share(candidate_line: list[Point], other_line: list[Point]) -> flo
         row, column = _cell(point)
         shrink = cos(radians(point[0]))
         return any(
-            _squared_degrees_apart(point, start, end, shrink) <= limit
+            squared_degrees_apart(point, start, end, shrink) <= limit
             for near_row in (row, row - 1, row + 1)
             for near_column in (column, column - 1, column + 1)
             for start, end in cells.get((near_row, near_column), ())

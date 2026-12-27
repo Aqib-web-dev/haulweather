@@ -4,6 +4,8 @@ import { StrictMode } from 'react'
 import { Provider } from 'react-redux'
 import {
   madeUpBackupsReply,
+  madeUpMissingReply,
+  madeUpRecommendedReply,
   madeUpRoutesReply,
   madeUpTrip,
   madeUpWeatherReply,
@@ -404,6 +406,43 @@ describe('the checkpoint card', () => {
     screen.getByTestId('map')
     expect(card()).toBeNull()
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+  })
+})
+
+describe('the summary of the selected route', () => {
+  const summary = (route: number) =>
+    screen.getByRole('group', { name: `Summary of Route ${route}` })
+
+  test('says the weather is being checked, then follows the selected route', async () => {
+    let sendWeather: (reply: Response) => void = () => {}
+    const weather = madeUpRecommendedReply()
+    const requests = [
+      Response.json(madeUpRoutesReply(3)),
+      new Promise<Response>((resolve) => (sendWeather = resolve)),
+    ]
+    vi.stubGlobal('fetch', async () => requests.shift())
+    await openPage()(null)
+    expect(summary(1).textContent).toBe('25 h total, 968 miles, Checking weather')
+    // Not in the map, where it would cover something or take the driver's taps.
+    expect(summary(1).contains(screen.getByTestId('map'))).toBe(false)
+    expect(screen.getByTestId('map').parentElement!.contains(summary(1))).toBe(false)
+
+    sendWeather(Response.json(weather))
+    await settle()
+    expect(summary(2).textContent).toBe(
+      `26 h total, 983 miles, ${weather.routes[1].short_average_text}`,
+    )
+
+    act(() => props().onSelectRoute('route-3'))
+    expect(summary(3).textContent).toBe(
+      `26.5 h total, 1,014 miles, ${weather.routes[2].short_average_text}`,
+    )
+  })
+
+  test('says when there is not enough weather', async () => {
+    replies.push(Response.json(madeUpRoutesReply(3)), Response.json(madeUpMissingReply()))
+    await openPage()(null)
+    expect(summary(1).textContent).toBe('25 h total, 968 miles, Not enough weather data')
   })
 })
 

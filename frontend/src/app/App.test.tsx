@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { Provider } from 'react-redux'
 import {
   madeUpBackupsReply,
+  madeUpRecommendedReply,
   madeUpRoutesReply,
   madeUpTrip,
   madeUpWeatherReply,
@@ -36,7 +37,7 @@ beforeEach(() => {
     }
     if (pathname === '/api/weather') {
       const { routes } = await request.json()
-      return Response.json(weatherReplies.shift() ?? madeUpWeatherReply(routes))
+      return Response.json((await weatherReplies.shift()) ?? madeUpWeatherReply(routes))
     }
     return new Promise<Response>((resolve) => {
       const answer = (body: unknown, status = 200) => {
@@ -190,8 +191,9 @@ const summaries = () => screen.queryAllByRole<HTMLInputElement>('radio')
 const selected = () => summaries().flatMap((radio, index) => (radio.checked ? [index + 1] : []))
 const headings = () =>
   screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+const checkpointList = () => screen.getAllByRole('list').at(-1)!
 const arrivals = () =>
-  [...screen.getByRole('list').children].map(
+  [...checkpointList().children].map(
     (row) => within(row as HTMLElement).getByText(/after departure$/).textContent,
   )
 const arrivalsInReply = (index: number) =>
@@ -210,14 +212,35 @@ test('selects the first route, and lists the checkpoints of the one that is chos
   await sent[0].answer(madeUpRoutesReply(3))
   expect(screen.getByRole('radiogroup', { name: 'Routes' }).contains(summaries()[2])).toBe(true)
   expect(selected()).toEqual([1])
-  expect(headings()).toEqual(['Routes', 'Checkpoints on Route 1'])
+  expect(headings()).toEqual(['No safe route for this departure time', 'Routes', 'Checkpoints on Route 1'])
   expect(arrivals()).toEqual(arrivalsInReply(0))
 
   fireEvent.click(screen.getByText('26 h total'))
 
   expect(selected()).toEqual([2])
-  expect(headings()).toEqual(['Routes', 'Checkpoints on Route 2'])
+  expect(headings()).toEqual(['No safe route for this departure time', 'Routes', 'Checkpoints on Route 2'])
   expect(arrivals()).toEqual(arrivalsInReply(1))
+})
+
+test('recommends nothing until the weather is there, and then selects the best route', async () => {
+  let sendWeather: (reply: unknown) => void = () => {}
+  weatherReplies = [new Promise((resolve) => (sendWeather = resolve))]
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(3))
+  expect(headings()).toEqual(['Routes', 'Checkpoints on Route 1'])
+  expect(selected()).toEqual([1])
+  expect(screen.queryByText(/recommended/i)).toBeNull()
+
+  sendWeather(madeUpRecommendedReply())
+  await wait(100)
+
+  expect(headings()).toEqual(['Route 2 is recommended', 'Routes', 'Checkpoints on Route 2'])
+  // The first in the list now.
+  expect(selected()).toEqual([1])
+
+  click('Plan')
+  await wait(100)
+  expect(screen.queryByText(/recommended/i)).toBeNull()
 })
 
 test('shows the first routes while it looks for another, and keeps the choice', async () => {

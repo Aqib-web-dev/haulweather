@@ -78,11 +78,35 @@ export type CheckpointWeather = {
   snow_text: string
 }
 
+export type RouteWeather = {
+  id: string
+  average_text: string
+  // For the middle of a sentence.
+  short_average_text: string
+  // All six levels, the worst first and unknown last.
+  miles_by_level: { level: Level; miles_text: string }[]
+  missing_text: string | null
+  ruled_out_text: string | null
+  checkpoints: CheckpointWeather[]
+}
+
+export type Recommendation = {
+  // Null when no route is recommended. The headline and reasons then say why.
+  route_id: string | null
+  headline: string
+  reasons: string[]
+  // Where on the recommended route its tag goes.
+  tag_checkpoint_index: number | null
+}
+
 // The routes and their checkpoints are in the order they were sent.
 export type Weather = {
   status: 'done'
   runs_past_forecast_note: string | null
-  routes: { id: string; checkpoints: CheckpointWeather[] }[]
+  // The ids, the best first.
+  route_order: string[]
+  recommendation: Recommendation
+  routes: RouteWeather[]
 }
 
 type RoutesSearch = { searchNumber: number; trip: Trip }
