@@ -1,0 +1,317 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import type { Place } from '../../api/tripApi'
+import { makeStore } from '../../app/store'
+import TripForm, { type FormError } from './TripForm'
+
+const dallas: Place = { label: 'Dallas, TX', latitude: 32.77, longitude: -96.79, state_code: 'TX' }
+const chicago: Place = { label: 'Chicago, IL', latitude: 41.88, longitude: -87.63, state_code: 'IL' }
+
+const pickMessage = 'Type a place and pick it from the list'
+const departureMessage = 'Enter the departure date and time'
+const loadMessage = 'Enter a whole number from 0 to 50,000 lb, like 42000'
+
+const fetchFake = vi.fn(async (request: Request) => {
+  const text = new URL(request.url).searchParams.get('text')!
+  return new Response(JSON.stringify({ places: [text === 'dall' ? dallas : chicago] }), {
+    headers: { 'Content-Type': 'application/json' },
+  })
+})
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', fetchFake)
+  fetchFake.mockClear()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function renderForm(serverError?: FormError) {
+  const store = makeStore()
+  const form = (error?: FormError) => (
+    <Provider store={store}>
+      <TripForm serverError={error} />
+    </Provider>
+  )
+  const { rerender } = render(form(serverError))
+  return { store, sendBack: (error: FormError) => rerender(form(error)) }
+}
+
+const from = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'From' })
+const to = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'To' })
+const departure = () => screen.getByLabelText<HTMLInputElement>('Departure')
+const load = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Load' })
+const interval = () =>
+  screen.getByRole<HTMLSelectElement>('combobox', { name: 'Checkpoints every' })
+const plan = () => fireEvent.click(screen.getByRole('button', { name: 'Plan' }))
+const change = (input: HTMLElement, value: string) =>
+  fireEvent.change(input, { target: { value } })
+const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent)
+// The message a screen reader reads out with the box.
+const messageOf = (box: HTMLElement) =>
+  document.getElementById(box.getAttribute('aria-describedby') ?? '')?.textContent
+
+const focus = (box: HTMLElement) => act(() => box.focus())
+
+async function wait(milliseconds: number) {
+  await act(() => vi.advanceTimersByTimeAsync(milliseconds))
+}
+
+// Types in a place box and waits for the matches, which show on the next animation frame.
+async function search(box: HTMLInputElement, text: string) {
+  focus(box)
+  change(box, text)
+  await wait(300)
+  await wait(20)
+}
+
+async function pick(box: HTMLInputElement, text: string, place: Place) {
+  await search(box, text)
+  fireEvent.click(screen.getByRole('option', { name: place.label }))
+}
+
+async function fillIn(leaveEmpty?: 'From' | 'To' | 'Departure' | 'Load') {
+  if (leaveEmpty !== 'From') await pick(from(), 'dall', dallas)
+  if (leaveEmpty !== 'To') await pick(to(), 'chic', chicago)
+  if (leaveEmpty !== 'Departure') change(departure(), '2026-12-28T14:20')
+  if (leaveEmpty !== 'Load') change(load(), '42000')
+}
+
+test('labels every box, gives its hint and starts the checkpoints on 25 miles', () => {
+  renderForm()
+
+  expect(messageOf(departure())).toBe('Local time at the starting place')
+  expect(departure().type).toBe('datetime-local')
+  expect(messageOf(load())).toBe('Cargo only, in lb')
+  expect(load().inputMode).toBe('numeric')
+  expect(interval().value).toBe('25')
+  expect([...interval().options].map((option) => option.text)).toEqual([
+    '10 miles',
+    '25 miles',
+    '50 miles',
+  ])
+  expect(alerts()).toEqual([])
+})
+
+test('says how to fix each empty box, and starts no search', () => {
+  const { store } = renderForm()
+
+  plan()
+
+  expect(alerts()).toEqual([pickMessage, pickMessage, departureMessage, loadMessage])
+  for (const box of [from(), to(), departure(), load()]) {
+    expect(box.getAttribute('aria-invalid')).toBe('true')
+  }
+  expect(store.getState().trip).toEqual({ searchNumber: 0, trip: null })
+  expect(fetchFake).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['From', pickMessage],
+  ['To', pickMessage],
+  ['Departure', departureMessage],
+  ['Load', loadMessage],
+] as const)('starts no search when only %s is empty, and says so', async (empty, message) => {
+  const { store } = renderForm()
+  await fillIn(empty)
+
+  plan()
+
+  expect(alerts()).toEqual([message])
+  expect(store.getState().trip.searchNumber).toBe(0)
+})
+
+test('keeps each hint beside its error, and reads out only the error', () => {
+  renderForm()
+
+  plan()
+
+  expect(messageOf(departure())).toBe(`${departureMessage}Local time at the starting place`)
+  expect(messageOf(load())).toBe(`${loadMessage}Cargo only, in lb`)
+  expect(alerts()).toEqual([pickMessage, pickMessage, departureMessage, loadMessage])
+})
+
+test('starts a search with the trip as typed', async () => {
+  const { store } = renderForm()
+  await fillIn()
+
+  plan()
+
+  expect(store.getState().trip).toStrictEqual({
+    searchNumber: 1,
+    trip: {
+      origin: dallas,
+      destination: chicago,
+      departure_local: '2026-12-28T14:20',
+      load_lb: 42000,
+      interval_miles: 25,
+    },
+  })
+  expect(alerts()).toEqual([])
+})
+
+test('counts each search, and sends the chosen checkpoint interval', async () => {
+  const { store } = renderForm()
+  await fillIn()
+  plan()
+
+  change(interval(), '50')
+  plan()
+
+  expect(store.getState().trip.searchNumber).toBe(2)
+  expect(store.getState().trip.trip?.interval_miles).toBe(50)
+})
+
+test.each(['-1', '50001', '12.5', '1e3', '12,000', '   '])('refuses a load of %j', async (text) => {
+  const { store } = renderForm()
+  await fillIn()
+  change(load(), text)
+
+  plan()
+
+  expect(alerts()).toEqual([loadMessage])
+  expect(store.getState().trip.searchNumber).toBe(0)
+})
+
+test.each([
+  ['0', 0],
+  ['50000', 50000],
+])('accepts a load of %s', async (text, pounds) => {
+  const { store } = renderForm()
+  await fillIn()
+  change(load(), text)
+
+  plan()
+
+  expect(store.getState().trip.trip?.load_lb).toBe(pounds)
+})
+
+test('asks for a pick when a place was typed, or edited after picking', async () => {
+  const { store } = renderForm()
+  await fillIn()
+  change(from(), 'Dallas, T')
+  focus(to())
+  change(to(), 'somewhere')
+
+  plan()
+
+  expect(messageOf(from())).toBe(pickMessage)
+  expect(messageOf(to())).toBe(pickMessage)
+  expect(store.getState().trip.searchNumber).toBe(0)
+})
+
+test('clears the error of the box that changes, and keeps the others', async () => {
+  renderForm()
+  plan()
+
+  change(load(), '1')
+  expect(alerts()).toEqual([pickMessage, pickMessage, departureMessage])
+
+  change(departure(), '2026-12-28T14:20')
+  expect(alerts()).toEqual([pickMessage, pickMessage])
+
+  // Typing is a change too, before anything is picked.
+  focus(from())
+  change(from(), 'da')
+  expect(alerts()).toEqual([pickMessage])
+  expect(messageOf(to())).toBe(pickMessage)
+
+  focus(to())
+  change(to(), 'ch')
+  expect(alerts()).toEqual([])
+})
+
+test.each([
+  ['From', from, 'dall', dallas],
+  ['To', to, 'chic', chicago],
+])("clears %s's error when a match is picked from the list", async (name, box, typed, place) => {
+  renderForm()
+  // Plan moves to the first wrong box, so From is filled to leave the driver in To.
+  if (name === 'To') await pick(from(), 'dall', dallas)
+  await search(box(), typed)
+  // As Enter with nothing highlighted does: the error shows with the list still open.
+  plan()
+  expect(messageOf(box())).toBe(pickMessage)
+
+  fireEvent.click(screen.getByRole('option', { name: place.label }))
+
+  expect(box().getAttribute('aria-invalid')).toBe('false')
+})
+
+test('moves to the first wrong box after each failed Plan', async () => {
+  renderForm()
+  await fillIn('To')
+  change(load(), 'heavy')
+
+  plan()
+  expect(document.activeElement).toBe(to())
+
+  focus(load())
+  plan()
+  expect(document.activeElement).toBe(to())
+})
+
+test('moves to a place box with typed text without opening its list', async () => {
+  renderForm()
+  await search(from(), 'dall')
+  focus(departure())
+
+  plan()
+  await wait(300)
+
+  expect(document.activeElement).toBe(from())
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+test.each([
+  ['origin', from, 'x'],
+  ['destination', to, 'x'],
+  ['departure_local', departure, '2026-12-29T09:00'],
+  ['load_lb', load, '1000'],
+  ['interval_miles', interval, '10'],
+] as const)('shows a server error for %s by that box until it changes', async (field, box, value) => {
+  const { sendBack } = renderForm()
+  await fillIn()
+  plan()
+
+  sendBack({ field, message: 'Fix this box' })
+
+  expect(messageOf(box())).toContain('Fix this box')
+  expect(alerts()).toEqual(['Fix this box'])
+  expect(box().getAttribute('aria-invalid')).toBe('true')
+  expect([from().value, to().value, departure().value, load().value]).toEqual([
+    'Dallas, TX',
+    'Chicago, IL',
+    '2026-12-28T14:20',
+    '42000',
+  ])
+
+  focus(box())
+  change(box(), value)
+
+  expect(alerts()).toEqual([])
+})
+
+test('shows a server error again when a new reply repeats it', () => {
+  const { sendBack } = renderForm()
+  const reply = (): FormError => ({ field: 'departure_local', message: 'Pick a later time' })
+  sendBack(reply())
+  change(departure(), '2026-12-29T09:00')
+  expect(alerts()).toEqual([])
+
+  sendBack(reply())
+
+  expect(alerts()).toEqual(['Pick a later time'])
+})
+
+test('keeps the other errors when a server error arrives', () => {
+  const { sendBack } = renderForm()
+  plan()
+
+  sendBack({ field: 'departure_local', message: 'Pick a later time' })
+
+  expect(alerts()).toEqual([pickMessage, pickMessage, 'Pick a later time', loadMessage])
+})

@@ -33,6 +33,18 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {}
 
+# Visitor limit counts have their own cache, so nothing else can push them out. The default room
+# for 300 would drop counts.
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "visitor_limits": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "visitor_limits",
+        # Room for 10,000 visitors, with one entry for each of the 3 limits.
+        "OPTIONS": {"MAX_ENTRIES": 30_000},
+    },
+}
+
 # All sums are in UTC. Left unset, Django sets the process to America/Chicago.
 TIME_ZONE = "UTC"
 
@@ -43,6 +55,9 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
+    # Per visitor. "weather" is shared with the heatmap, and "routes" with backup routes.
+    "DEFAULT_THROTTLE_RATES": {"places": "100/day", "routes": "40/day", "weather": "200/day"},
+    "EXCEPTION_HANDLER": "trips.views.handle_error",
 }
 
 # The built React page, served at the root of the site.
@@ -56,6 +71,13 @@ WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/.+-[\w-]{8}\.\w+$"
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"trips": {"handlers": ["console"], "level": "INFO"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler"},
+        "nothing": {"class": "logging.NullHandler"},
+    },
+    "loggers": {
+        "trips": {"handlers": ["console"], "level": "INFO"},
+        # runserver logs each request with its query string, which holds the place text.
+        "django.server": {"handlers": ["nothing"], "propagate": False},
+    },
 }

@@ -321,7 +321,7 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - `choose_departure(typed_utc, now) -> datetime`. Returns the later of the two. Raises `DepartureError` if the typed time is more than 1 hour ago or more than 10 days ahead.
 - `clock_text(moment, zone) -> str`, like "5:10 PM CST". `day_clock_text`, like "Mon, Dec 28, 2:20 PM CST".
 
-- [ ] Tests first:
+- [x] Tests first:
 
 | Test | Input | Expected |
 |---|---|---|
@@ -334,7 +334,7 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 | Past limit | 59 minutes ago, 61 minutes ago | Now, then an error |
 | Future limit | 10 days ahead, 10 days and 1 minute ahead | Kept, then an error |
 
-- [ ] Run BE-TEST `trips.tests.test_time_zones`, see it fail, write the code, see it pass.
+- [x] Run BE-TEST `trips.tests.test_time_zones`, see it fail, write the code, see it pass.
 
 ### Task 1.2: Place search from TomTom
 
@@ -347,13 +347,13 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - Same text within 5 miles: keep the first. Further apart: add the county to both, from `address.countrySecondarySubdivision`, with "Parish" in Louisiana.
 - Raise errors with `from None` and log only the kind of error, because the address holds the key.
 
-- [ ] Tests first, with a fake `urlopen`:
+- [x] Tests first, with a fake `urlopen`:
   - States, counties and countries are left out. All 48 codes and DC pass. AK, HI, PR and a missing code don't.
   - 20 results where the first 8 are not allowed or repeated still give 5.
   - "Dallas, TX" twice 1 mile apart shows once. Twice 200 miles apart shows "Dallas, TX (Dallas County)" and the other county.
   - The request has the five settings above.
   - A time-out, a 403 and a reply that isn't JSON each raise `TomTomError`, after exactly 1 request. The key is not in the log or the error text.
-- [ ] Run BE-TEST `trips.tests.test_places`, see it fail, write the code, see it pass.
+- [x] Run BE-TEST `trips.tests.test_places`, see it fail, write the code, see it pass.
 
 ### Task 1.3: Places address, visitor limits and error replies
 
@@ -363,12 +363,12 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - `PlacesView` checks that the text is 3 to 200 letters.
 - `handle_error(error, context)` is the only place that builds the error replies in section 3. Unexpected errors are logged by type and give `server_error`.
 
-- [ ] Tests first:
+- [x] Tests first:
   - A good search gives the reply in section 3. A failed one gives 502, `places_failed` and its message.
   - 100 searches are allowed and number 101 gives 429 with when to try again. A search with blank text counts too.
   - With `NUM_PROXIES` 3: two visitors get separate limits, and a different faked `X-Forwarded-For` value on every request is still blocked.
   - An unexpected error gives 500, the `server_error` message and no details.
-- [ ] Run BE-TEST `trips`, see the new tests fail, write the code, see them pass.
+- [x] Run BE-TEST `trips`, see the new tests fail, write the code, see them pass.
 
 ### Task 1.4: Store and place box
 
@@ -379,8 +379,8 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - `PlaceField({label, value, onChange, error})`: Material UI `Autocomplete`, filtering off, hint "Address, city or ZIP". It searches after 3 letters and 300 ms without typing.
 - **Loading:** "Searching…" in the list. **Empty:** "No match for 'qzxvkj wqpz'". **Error:** "Can't search places right now" with Retry, or the limit message. Messages use `role="alert"`.
 
-- [ ] Tests first: 2 letters send nothing. "dall" typed quickly sends 1 request. Picking a match calls `onChange` with the place, and editing the text clears it. Each message above shows. After a failure, 5 seconds, a focus event and an online event send nothing. Retry sends 1 more. No internet shows "You're offline".
-- [ ] Run FE-TEST on both files, see them fail, write the code, see them pass.
+- [x] Tests first: 2 letters send nothing. "dall" typed quickly sends 1 request. Picking a match calls `onChange` with the place, and editing the text clears it. Each message above shows. After a failure, 5 seconds, a focus event and an online event send nothing. Retry sends 1 more. No internet shows "You're offline".
+- [x] Run FE-TEST on both files, see them fail, write the code, see them pass.
 
 ### Task 1.5: The form
 
@@ -391,9 +391,9 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 - Page checks: every box filled, both places picked from the list, load a whole number from 0 to 50,000. The back end checks everything again.
 - An error with a `field` shows next to that box. The map area says "Enter a trip to see its routes here."
 
-- [ ] Tests first: empty boxes each show how to fix them and nothing is sent. Load −1, 50,001 and 12.5 are refused; 0 and 50,000 are fine. The interval starts on 25. A correct form calls `startSearch` with the exact shape in section 3. A server error for `departure_local` shows by that box, and the other boxes keep their text.
-- [ ] Browser test at 375 and 1280 px: every box is visible with no sideways scrolling.
-- [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
+- [x] Tests first: empty boxes each show how to fix them and nothing is sent. Load −1, 50,001 and 12.5 are refused; 0 and 50,000 are fine. The interval starts on 25. A correct form calls `startSearch` with the exact shape in section 3. A server error for `departure_local` shows by that box, and the other boxes keep their text.
+- [x] Browser test at 375 and 1280 px: every box is visible with no sideways scrolling.
+- [x] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
 ### How to check it (at Stop 1)
 
@@ -404,7 +404,7 @@ These five packages installed and ran together on Python 3.14.4 in a throwaway f
 5. Turn Wi-Fi off and type a new place. You should see "You're offline". Turn it on and press Retry.
 6. Narrow the window to phone size. Nothing should be cut off. Plan doesn't show routes yet.
 
-- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add the trip form, place search and visitor limits`.
+- [x] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add the trip form, place search and visitor limits`.
 
 ---
 
@@ -1159,3 +1159,17 @@ Add what was found, and the command that makes it again. Clear it after each sto
 - **Unlisted package:** `@testing-library/react` needs `@testing-library/dom`, which isn't on the approved list. npm installs it by itself, and `package-lock.json` fixes its version. To see it: `(cd frontend && npm ls @testing-library/dom)`.
 - **Time zone:** Django is set to UTC. Left unset, it uses America/Chicago, and the log times follow it.
 - **Allowed hosts:** Django checks `DJANGO_ALLOWED_HOSTS` only when something asks for the host, and nothing in the planned middleware does. It does no harm today, but don't count on it as protection.
+- **Repeated hour:** in the hour that happens twice in November, typing the current time can give "That time has passed", because a repeated time means the first one (Q29). It affects one hour a year. Nothing was changed.
+- **Place search text:** the plan didn't give the wording for a search that is too short or too long. It says "Type at least 3 letters" and "Type 200 letters or fewer".
+- **Time to try again:** the wait is rounded up to whole hours, so it never says too early.
+- **Quiet terminal:** Django's development server no longer prints each request, because those lines hold the place text.
+- **Errors the page never causes**, such as a wrong request type, keep the framework's own short reply.
+- **Visitor limits:** requests sent at the same moment can slip a few past a limit. If Render accepts IPv6 visitors, someone who changes address inside their own network gets a new limit. Nothing was found that says it does.
+- **To check with a real place search:** TomTom should send two-letter state codes, or places would be missing from the list. Also try a street, because TomTom's own page spells the street setting two ways (`XStr` and `Xstr`).
+- **Place box choices the plan left open:** there is no Retry after the daily limit or a refused text, because asking again can't help. Retry puts the cursor back in the box, which reopens a phone's keyboard. The same text typed again within about a minute is answered from the page's memory.
+- **Place box and screen readers:** "Searching…" and "No match" may be read out twice, because Material UI already announces them and the plan asks for `role="alert"` too. Nobody has tried it with a screen reader.
+- **Load with a comma:** "12,000" is refused, because the plan asks only for a whole number. Ask the owner whether to accept it.
+- **After a failed Plan** the cursor moves to the first box that needs fixing. The plan didn't ask for this. Without it, a second failed Plan is silent for a screen reader.
+- **Clear (×) in the place boxes** is 28 px, under the 44 px the last screenshot step asks of buttons. Decide in Task 8.2.
+- **Build size warning:** Vite warns that the page's script is over 500 kB (594 kB, 190 kB compressed). To see it: `(cd frontend && npm run build)`.
+- **To check on a real iPhone:** the empty Departure box and its date picker. Only Chrome has been tried.

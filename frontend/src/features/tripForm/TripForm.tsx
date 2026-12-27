@@ -1,0 +1,174 @@
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
+import { useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
+import type { Place } from '../../api/tripApi'
+import { useAppDispatch } from '../../app/hooks'
+import { startSearch, type Trip } from '../trip/tripSlice'
+import PlaceField from './PlaceField'
+
+const INTERVALS_MILES = [10, 25, 50]
+const MAXIMUM_LOAD_LB = 50_000
+const PICK_MESSAGE = 'Type a place and pick it from the list'
+
+// The body of an error reply. `field` names the box at fault.
+export type FormError = { field?: keyof Trip; message: string }
+
+type Errors = Partial<Record<keyof Trip, string>>
+
+type Props = {
+  // Pass the same object until there is a new reply, or a cleared error comes back.
+  serverError?: FormError
+}
+
+// Null if the text is not a whole number of pounds that a truck can carry.
+function readLoad(text: string): number | null {
+  const trimmed = text.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  const pounds = Number(trimmed)
+  return pounds <= MAXIMUM_LOAD_LB ? pounds : null
+}
+
+// Under a box: its error, if it has one, and then its hint, which stays.
+function helperText(error: string | undefined, hint?: string) {
+  if (!error) return hint
+  return (
+    <>
+      <Box component="span" role="alert" sx={{ display: 'block' }}>
+        {error}
+      </Box>
+      {hint && (
+        <Box component="span" sx={{ color: 'text.secondary' }}>
+          {hint}
+        </Box>
+      )}
+    </>
+  )
+}
+
+export default function TripForm({ serverError }: Props) {
+  const dispatch = useAppDispatch()
+  const [origin, setOrigin] = useState<Place | null>(null)
+  const [destination, setDestination] = useState<Place | null>(null)
+  const [departure, setDeparture] = useState('')
+  const [load, setLoad] = useState('')
+  const [intervalMiles, setIntervalMiles] = useState(25)
+  const [errors, setErrors] = useState<Errors>({})
+
+  // A new server error joins the others, so that changing its box can clear it.
+  const [seenServerError, setSeenServerError] = useState<FormError>()
+  if (serverError !== seenServerError) {
+    setSeenServerError(serverError)
+    const field = serverError?.field
+    if (field) setErrors((current) => ({ ...current, [field]: serverError.message }))
+  }
+
+  function clearError(field: keyof Trip) {
+    setErrors((current) => ({ ...current, [field]: undefined }))
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const loadPounds = readLoad(load)
+    // Put on the page at once, so the wrong boxes are marked before one is looked for.
+    flushSync(() =>
+      setErrors({
+        origin: origin ? undefined : PICK_MESSAGE,
+        destination: destination ? undefined : PICK_MESSAGE,
+        departure_local: departure ? undefined : 'Enter the departure date and time',
+        load_lb:
+          loadPounds === null ? 'Enter a whole number from 0 to 50,000 lb, like 42000' : undefined,
+      }),
+    )
+    if (!origin || !destination || !departure || loadPounds === null) {
+      // Brings the first wrong box into view and has its message read out.
+      event.currentTarget.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+      return
+    }
+    dispatch(
+      startSearch({
+        origin,
+        destination,
+        departure_local: departure,
+        load_lb: loadPounds,
+        interval_miles: intervalMiles,
+      }),
+    )
+  }
+
+  return (
+    // noValidate: the browser's own popups would hide the messages here.
+    <Stack component="form" noValidate onSubmit={submit} spacing={2}>
+      {/* onChange on the Box also hears typing that has not picked a place yet. */}
+      <Box onChange={() => clearError('origin')}>
+        <PlaceField
+          label="From"
+          value={origin}
+          error={errors.origin}
+          onChange={(place) => {
+            setOrigin(place)
+            clearError('origin')
+          }}
+        />
+      </Box>
+      <Box onChange={() => clearError('destination')}>
+        <PlaceField
+          label="To"
+          value={destination}
+          error={errors.destination}
+          onChange={(place) => {
+            setDestination(place)
+            clearError('destination')
+          }}
+        />
+      </Box>
+      <TextField
+        type="datetime-local"
+        label="Departure"
+        value={departure}
+        onChange={(event) => {
+          setDeparture(event.target.value)
+          clearError('departure_local')
+        }}
+        error={Boolean(errors.departure_local)}
+        helperText={helperText(errors.departure_local, 'Local time at the starting place')}
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
+      {/* A text box, because a number box hides text like "1e3" from the check. */}
+      <TextField
+        label="Load"
+        value={load}
+        onChange={(event) => {
+          setLoad(event.target.value)
+          clearError('load_lb')
+        }}
+        error={Boolean(errors.load_lb)}
+        helperText={helperText(errors.load_lb, 'Cargo only, in lb')}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { inputMode: 'numeric' } }}
+      />
+      <TextField
+        select
+        label="Checkpoints every"
+        value={intervalMiles}
+        onChange={(event) => {
+          setIntervalMiles(Number(event.target.value))
+          clearError('interval_miles')
+        }}
+        error={Boolean(errors.interval_miles)}
+        helperText={helperText(errors.interval_miles)}
+        slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+      >
+        {INTERVALS_MILES.map((miles) => (
+          <option key={miles} value={miles}>
+            {miles} miles
+          </option>
+        ))}
+      </TextField>
+      <Button type="submit" variant="contained" size="large">
+        Plan
+      </Button>
+    </Stack>
+  )
+}

@@ -5,10 +5,10 @@ from django.conf import settings
 from django.test import SimpleTestCase
 
 
-def load_settings(environment):
+def load_settings(environment, code="import config.settings"):
     """Load the settings in a new process that sees only these variables."""
     return subprocess.run(
-        [sys.executable, "-c", "import config.settings"],
+        [sys.executable, "-c", code],
         cwd=settings.BASE_DIR,
         env=environment,
         capture_output=True,
@@ -33,3 +33,14 @@ class SecretKeyTests(SimpleTestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("DJANGO_SECRET_KEY", result.stderr)
+
+
+class VisitorAddressTests(SimpleTestCase):
+    def test_num_proxies_reaches_the_rest_framework_settings(self):
+        # The hosted visitor limits depend on it.
+        result = load_settings(
+            {"DJANGO_SECRET_KEY": "test-key", "NUM_PROXIES": "3"},
+            "from config import settings; print(settings.REST_FRAMEWORK['NUM_PROXIES'])",
+        )
+
+        self.assertEqual(result.stdout.strip(), "3", result.stderr)
