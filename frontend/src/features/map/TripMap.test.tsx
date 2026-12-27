@@ -1,8 +1,9 @@
 import { render } from '@testing-library/react'
 import type { StyleSpecification } from 'maplibre-gl'
 import { StrictMode } from 'react'
-import { madeUpRoutesReply } from '../../api/madeUpReplies'
+import { madeUpRoutesReply, madeUpWeatherReply } from '../../api/madeUpReplies'
 import { PLAIN_STYLE } from './mapBackground'
+import { shapeColors } from './mapLayers'
 import TripMap, { type TripMapProps } from './TripMap'
 
 // Stands in for MapLibre, which can't draw in jsdom. e2e/map.spec.ts tests the real one. This is
@@ -38,6 +39,16 @@ const { maps, MadeUpMap, MadeUpError } = vi.hoisted(() => {
     getSource(id: string) {
       return this.styles.at(-1)?.sources[id]
     }
+    // By source and id, as MapLibre keeps them.
+    colors: Record<string, string[]> = {}
+    setFeatureState({ source, id }: { source: string; id: number }, state: { color: string }) {
+      if (!this.getSource(source)) throw new Error('Style is not done loading.')
+      ;(this.colors[source] ??= [])[id] = state.color
+    }
+    // One degree is 10 pixels, with north at the top.
+    project([longitude, latitude]: [number, number]) {
+      return { x: (longitude + 100) * 10, y: (50 - latitude) * 10 }
+    }
     fitBounds(_bounds: unknown, options: unknown) {
       this.fits += 1
       this.fitOptions = options
@@ -62,6 +73,8 @@ const { routes } = madeUpRoutesReply(3)
 const news = {
   onDrawn: vi.fn(),
   onSelectRoute: vi.fn(),
+  onOpenCheckpoint: vi.fn(),
+  onCloseCheckpoint: vi.fn(),
   onBackgroundRefused: vi.fn(),
   onBackgroundError: vi.fn(),
   onMapError: vi.fn(),
@@ -270,5 +283,107 @@ describe('when the browser takes the graphics away', () => {
     unmount()
     setHidden(false)
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('the colours', () => {
+  const weather = madeUpWeatherReply(routes)
+  const colors = shapeColors(routes, weather)
+  const colored = { 'route-lines': colors, 'checkpoint-circles': colors }
+
+  test('come with the weather, on each line piece and circle', () => {
+    const { rerender } = render(<TripMap {...props} />)
+    const [map] = maps
+    map.fire('style.load', {})
+    expect(map.colors).toEqual({})
+
+    rerender(<TripMap {...props} weather={weather} />)
+
+    expect(map.colors).toEqual(colored)
+    // Through MapLibre's states, so nothing is drawn afresh.
+    expect(map.styles).toHaveLength(1)
+  })
+
+  test('wait for the map when the weather is there first', () => {
+    const { rerender } = render(<TripMap {...props} />)
+    const [map] = maps
+    const style = vi.spyOn(map, 'getSource').mockReturnValue(undefined)
+    rerender(<TripMap {...props} weather={weather} />)
+    expect(map.colors).toEqual({})
+
+    style.mockRestore()
+    map.fire('style.load', {})
+
+    expect(map.colors).toEqual(colored)
+  })
+
+  test('colours what is on the map when a part is missing', () => {
+    const { rerender } = render(<TripMap {...props} />)
+    const [map] = maps
+    vi.spyOn(map, 'getSource').mockImplementation((id) =>
+      id === 'route-lines' ? undefined : map.styles.at(-1)?.sources[id],
+    )
+    rerender(<TripMap {...props} weather={weather} />)
+    expect(map.colors).toEqual({ 'checkpoint-circles': colored['checkpoint-circles'] })
+  })
+
+  // As after a refused background, or when the graphics come back.
+  test('are put back each time MapLibre starts again from nothing', () => {
+    render(<TripMap {...props} weather={weather} />)
+    const [map] = maps
+    for (let time = 0; time < 3; time += 1) {
+      map.colors = {}
+      map.fire('style.load', {})
+      expect(map.colors).toEqual(colored)
+    }
+  })
+})
+
+describe('a tap', () => {
+  const [first, second] = routes
+  const pixel = ({ longitude, latitude }: { longitude: number; latitude: number }) => ({
+    x: (longitude + 100) * 10,
+    y: (50 - latitude) * 10,
+  })
+  const tap = (point: { x: number; y: number }) =>
+    maps[0].fire('click', { point, target: maps[0] })
+  const calls = () => [news.onOpenCheckpoint, news.onSelectRoute, news.onCloseCheckpoint].map(
+    ({ mock }) => mock.calls,
+  )
+
+  test('opens the checkpoint near it, and says where its circle is', () => {
+    render(<TripMap {...props} />)
+    const [dallas, chicago] = [first.checkpoints[0], first.checkpoints.at(-1)!].map(pixel)
+    tap(dallas)
+    // The circle's place counts, not the tap's.
+    tap({ x: chicago.x, y: chicago.y - 20 })
+    expect(calls()).toEqual([
+      [
+        [{ routeId: 'route-1', index: 0 }, dallas],
+        [{ routeId: 'route-1', index: first.checkpoints.length - 1 }, chicago],
+      ],
+      [],
+      [],
+    ])
+  })
+
+  test("opens another route's", () => {
+    render(<TripMap {...props} />)
+    tap(pixel(second.checkpoints[7]))
+    expect(calls()).toEqual([[[{ routeId: 'route-2', index: 7 }, pixel(second.checkpoints[7])]], [], []])
+  })
+
+  test('selects a line when no checkpoint is near, and otherwise closes the card', () => {
+    // Its only line runs 500 pixels, with a checkpoint at the start.
+    const [checkpoint] = first.checkpoints
+    const long = { ...checkpoint, longitude: -100, latitude: 40, line: [[-100, 40], [-50, 40]] }
+    const route = { ...first, checkpoints: [long as typeof checkpoint] }
+    render(<TripMap {...props} routes={[route]} />)
+
+    tap({ x: 250, y: 100 })
+    expect(calls()).toEqual([[], [['route-1']], []])
+
+    tap({ x: 250, y: 150 })
+    expect(calls()).toEqual([[], [['route-1']], [[]]])
   })
 })

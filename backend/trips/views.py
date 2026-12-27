@@ -1,5 +1,4 @@
 import logging
-import math
 from dataclasses import asdict
 from pathlib import Path
 from time import perf_counter
@@ -13,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView, exception_handler
 
+from trips.clients.open_meteo import Done, Stopwatch, get_forecasts
 from trips.clients.time_limit import start
 from trips.clients.tomtom import (
     USUAL_CREDIT,
@@ -26,13 +26,19 @@ from trips.clients.tomtom import (
 from trips.serializers import (
     PLAN_AGAIN,
     UNREADABLE,
+    WEATHER_AGAIN,
     BackupsSerializer,
     PlaceSearchSerializer,
     TripSerializer,
+    WeatherSerializer,
+    about_hours_text,
+    checkpoint_places,
     grid_reply,
+    not_ready_reply,
     route_replies,
     slider_reply,
     time_reply,
+    weather_reply,
 )
 from trips.services.recommendation import extra_time_texts, route_count_note
 from trips.services.routes import MOST_ROUTES, backup_circles, choose_backups, stays_in_us
@@ -107,9 +113,7 @@ def handle_error(error, context):
     if isinstance(error, UNREADABLE_ERRORS):
         return _error_reply(400, "invalid", UNREADABLE)
     if isinstance(error, Throttled):
-        hours = max(1, math.ceil(error.wait / 3600))  # rounded up, so never too early
-        when = f"about {hours} hour{'' if hours == 1 else 's'}"
-        message = f"You've reached today's limit. Try again in {when}."
+        message = f"You've reached today's limit. Try again in {about_hours_text(error.wait)}."
         return _error_reply(429, "limit_reached", message)
     if isinstance(error, TripException):
         return _error_reply(error.status_code, error.default_code, error.default_detail)
@@ -120,9 +124,10 @@ def handle_error(error, context):
     return _error_reply(500, "server_error", "Something went wrong on our side")
 
 
-def _log_seconds(name: str, total: float, waited: float):
+def _log_seconds(name: str, service: str, total: float, waited: float):
     """How long a request took. Never anything about the trip."""
-    logger.info("%s: %.1f s waiting for TomTom, %.1f s calculating", name, waited, total - waited)
+    calculating = total - waited
+    logger.info("%s: %.1f s waiting for %s, %.1f s calculating", name, waited, service, calculating)
 
 
 @api_view(["GET"])
@@ -187,7 +192,7 @@ class RoutesView(APIView):
             "extra_time_texts": extra_time_texts([route.driving_seconds for route in routes]),
             "heatmap_grid": grid_reply(routes),
         }
-        _log_seconds("Routes", perf_counter() - started, waited_seconds)
+        _log_seconds("Routes", "TomTom", perf_counter() - started, waited_seconds)
         return Response(reply)
 
 
@@ -225,5 +230,27 @@ class BackupsView(APIView):
             "route_count_note": route_count_note(len(routes), some_failed),
             "heatmap_grid": grid_reply(routes),
         }
-        _log_seconds("Backups", perf_counter() - started, waited_seconds)
+        _log_seconds("Backups", "TomTom", perf_counter() - started, waited_seconds)
+        return Response(reply)
+
+
+class WeatherView(APIView):
+    throttle_classes = [VisitorLimit]
+    throttle_scope = "weather"
+
+    def post(self, request):
+        started = perf_counter()
+        search = WeatherSerializer(data=request.data, context={"now": timezone.now()})
+        if not search.is_valid():
+            raise ValidationError(WEATHER_AGAIN)  # not a form, so there is no box to fix
+        sent = search.validated_data
+        routes = sent["routes"]
+
+        stopwatch = Stopwatch()
+        result = get_forecasts(checkpoint_places(routes), sent["search_hour"], stopwatch)
+        if isinstance(result, Done):
+            reply = weather_reply(routes, result.forecasts, sent["load_lb"])
+        else:
+            reply = not_ready_reply(result)
+        _log_seconds("Weather", "Open-Meteo", perf_counter() - started, stopwatch.seconds)
         return Response(reply)

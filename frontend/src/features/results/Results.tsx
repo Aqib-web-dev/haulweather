@@ -8,7 +8,7 @@ import CheckpointList from './CheckpointList'
 import RouteSummary from './RouteSummary'
 
 export default function Results() {
-  const { routes, selectedRouteId, extraTimeTexts } = useTripSearch()
+  const { step, routes, selectedRouteId, extraTimeTexts, weather } = useTripSearch()
   const dispatch = useAppDispatch()
   const selectedRoute = routes.find((route) => route.id === selectedRouteId)
   if (!selectedRoute) return null
@@ -31,7 +31,11 @@ export default function Results() {
           ))}
         </Stack>
       </Box>
-      <CheckpointList route={selectedRoute} />
+      <CheckpointList
+        route={selectedRoute}
+        weather={weather?.routes.find(({ id }) => id === selectedRouteId)?.checkpoints}
+        isCheckingWeather={step !== 'ready'}
+      />
     </Stack>
   )
 }

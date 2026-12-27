@@ -11,8 +11,11 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useEffectEvent, useRef } from 'react'
+import type { LongitudeLatitude, Weather } from '../../api/tripApi'
+import type { CheckpointPlace } from '../trip/tripSlice'
 import { PLAIN_STYLE } from './mapBackground'
-import { buildMapStyle, isOurSource, type TripOnMap } from './mapLayers'
+import { buildMapStyle, isOurSource, shapeColors, type TripOnMap } from './mapLayers'
+import { nearestCheckpoint } from './nearestCheckpoint'
 import { nearestRoute } from './nearestRoute'
 
 setWorkerUrl(workerUrl)
@@ -22,9 +25,16 @@ const GRAPHICS_WAIT_MS = 5_000
 
 export type TripMapProps = TripOnMap & {
   background: StyleSpecification
+  // Only once all of it has arrived.
+  weather?: Weather
   // The map has taken its first style, so the routes show.
   onDrawn: () => void
   onSelectRoute: (routeId: string) => void
+  // `circle` is how far the checkpoint's circle is from the map's left and top. Not the tap, which
+  // can be a thumb's width away.
+  onOpenCheckpoint: (checkpoint: CheckpointPlace, circle: { x: number; y: number }) => void
+  // A tap on neither a checkpoint nor a route.
+  onCloseCheckpoint: () => void
   onBackgroundRefused: () => void
   // Part of the background, such as a tile, didn't load.
   onBackgroundError: () => void
@@ -32,10 +42,20 @@ export type TripMapProps = TripOnMap & {
   onMapError: (error: Error) => void
 }
 
+function setColors(map: MapLibreMap, source: string, colors: string[]) {
+  // Before the first style and while the graphics are lost there is nothing to colour yet.
+  // 'style.load' comes after both.
+  if (!map.getSource(source)) return
+  colors.forEach((color, id) => map.setFeatureState({ source, id }, { color }))
+}
+
 export default function TripMap({
   background,
+  weather,
   onDrawn,
   onSelectRoute,
+  onOpenCheckpoint,
+  onCloseCheckpoint,
   onBackgroundRefused,
   onBackgroundError,
   onMapError,
@@ -48,8 +68,23 @@ export default function TripMap({
   const handleFirstStyle = useEffectEvent(onDrawn)
 
   const handleClick = useEffectEvent(({ point, target }: MapMouseEvent) => {
-    const route = nearestRoute(routes, selectedRouteId, point, (place) => target.project(place))
+    const toPixel = (place: LongitudeLatitude) => target.project(place)
+    const checkpoint = nearestCheckpoint(routes, selectedRouteId, point, toPixel)
+    if (checkpoint) {
+      const { routeId, index } = checkpoint
+      const { longitude, latitude } = routes.find(({ id }) => id === routeId)!.checkpoints[index]
+      return onOpenCheckpoint(checkpoint, toPixel([longitude, latitude]))
+    }
+    const route = nearestRoute(routes, selectedRouteId, point, toPixel)
     if (route) onSelectRoute(route.id)
+    else onCloseCheckpoint()
+  })
+
+  const colorShapes = useEffectEvent((map: MapLibreMap) => {
+    if (!weather) return
+    const colors = shapeColors(routes, weather)
+    setColors(map, 'route-lines', colors)
+    setColors(map, 'checkpoint-circles', colors)
   })
 
   const handleError = useEffectEvent((event: ErrorEvent & { sourceId?: string }) => {
@@ -91,6 +126,8 @@ export default function TripMap({
     })
     mapRef.current = map
     map.once('style.load', () => handleFirstStyle())
+    // MapLibre forgets the colours whenever it starts again from nothing.
+    map.on('style.load', () => colorShapes(map))
     map.on('click', (event) => handleClick(event))
     map.on('error', (event) => handleError(event))
 
@@ -161,6 +198,11 @@ export default function TripMap({
   useEffect(() => {
     drawTrip(mapRef.current!)
   }, [background, routes, selectedRouteId, intervalMiles, spacingDegrees])
+
+  // Nothing has to take colours away, as each search has its own map.
+  useEffect(() => {
+    colorShapes(mapRef.current!)
+  }, [routes, weather])
 
   // A new trip and added routes are always fitted. The last route changes only then.
   const lastRoute = routes.at(-1)

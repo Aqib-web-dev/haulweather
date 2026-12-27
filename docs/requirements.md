@@ -13,7 +13,7 @@ Tick an item only after its proof has been run and the result shown.
 - [x] **IN-2** The user enters a departure date and time. (Q7, Q17, Q29)
   - Proof: form test, plus an API test that the value sets the first ETA, and tests just inside and outside both limits: 1 hour ago and 10 days ahead.
   - Proof: unit tests that the time as typed becomes the right UTC time for the origin's zone, that 2:30 AM on 14 March 2027 in Dallas asks for another time but is fine in Phoenix, and that 1:30 AM on 7 November 2027 uses the first one.
-- [ ] **IN-3** The user enters a load weight. (Q18)
+- [x] **IN-3** The user enters a load weight. (Q18)
   - Proof: form test, plus an API test that the value reaches the load rules.
 
 ## Routes
@@ -36,17 +36,17 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Risk
 
-- [ ] **RISK-1** Classify wind by the thresholds. (Q2, Q3)
+- [x] **RISK-1** Classify wind by the thresholds. (Q2, Q3)
   - Proof: unit test of every band and both sides of every boundary.
-- [ ] **RISK-2** Classify rain by the thresholds. (Q1)
+- [x] **RISK-2** Classify rain by the thresholds. (Q1)
   - Proof: unit test of every band and both sides of every boundary, and that 0.01 rain plus 0.09 showers is Moderate.
-- [ ] **RISK-3** Classify snow by the thresholds. (Q1, Q14)
+- [x] **RISK-3** Classify snow by the thresholds. (Q1, Q14)
   - Proof: unit test of every band and both sides of every boundary.
-- [ ] **RISK-4** Wind of 55 mph or more is No Travel for any load.
+- [x] **RISK-4** Wind of 55 mph or more is No Travel for any load.
   - Proof: unit test at 55 mph with a light and a heavy load.
-- [ ] **RISK-5** Wind of 45–54 mph with a load over 30,000 lb is No Travel.
+- [x] **RISK-5** Wind of 45–54 mph with a load over 30,000 lb is No Travel.
   - Proof: unit test at 30,000 lb and 30,001 lb, and with 45,000 lb: 44 mph is Severe, 45 mph is No Travel.
-- [ ] **RISK-6** Wind of 35–44 mph with a load over 40,000 lb is Severe.
+- [x] **RISK-6** Wind of 35–44 mph with a load over 40,000 lb is Severe.
   - Proof: unit test at 40,000 lb and 40,001 lb, and with 45,000 lb: 34 mph is Moderate, 35 and 44 mph are Severe.
 
 ## Recommendation
@@ -362,4 +362,18 @@ No iPhone has been tried.
 
 ## Open questions
 
-None.
+Each one has a safe answer in place, so the build carries on. Change any of them.
+
+1. **Arrivals before the forecast starts.** A forecast starts at 00:00 UTC of the day it was
+   fetched. If the weather is asked for again just after that, for a trip that left more than
+   an hour before it, the first checkpoints are earlier than the forecast. For now they are
+   "Unknown". The other choice is to use the first hour we have, but that is a later hour's
+   weather and could show a false Low.
+2. **Open-Meteo is slow.** Batches go out one at a time and each can take up to 40 seconds, so
+   a long trip, or several visitors at once, could take minutes in one request. The page stops
+   waiting at 150 seconds, and Render restarts an app whose health check fails for 60 seconds.
+   For now a request starts nothing new after 50 seconds, and the page asks again and carries
+   on from what is saved. The other choice is to say "busy" instead of asking again.
+3. **Cancel while the weather is being checked.** The routes are already on the page by then.
+   For now Cancel clears them, as it does earlier in a search, and the form keeps its text. The
+   other choice is to keep the routes and stop only the weather.

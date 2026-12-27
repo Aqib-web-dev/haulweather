@@ -2,10 +2,12 @@ import type { Trip } from '../features/trip/tripSlice'
 import type {
   BackupsReply,
   Checkpoint,
+  CheckpointWeather,
   HeatmapGrid,
   LongitudeLatitude,
   RoutesReply,
   TruckRoute,
+  Weather,
 } from './tripApi'
 
 // Made-up replies for tests only. Nothing here came from TomTom, and the page never imports it.
@@ -191,5 +193,57 @@ export function madeUpBackupsReply(keptCount: 1 | 2, totalCount: 1 | 2 | 3): Bac
         ? null
         : `${found} Other truck routes were too similar, much longer or left the US.`,
     heatmap_grid: heatmapGrid(routes),
+  }
+}
+
+// One of each level, as the back end words them for madeUpTrip's load.
+const LEVEL_WEATHER: CheckpointWeather[] = [
+  ['low', 'Low', '18 mph', '10.5 mph', '0.00 in/hr', '0.00 in/hr'],
+  [
+    'moderate',
+    'Moderate: 28.4 mph gusts',
+    '28.4 mph',
+    '17 mph',
+    '0.02 in/hr',
+    '0.00 in/hr',
+  ],
+  ['high', 'High: 0.30 in/hr rain', '22 mph', '12 mph', '0.30 in/hr', '0.00 in/hr'],
+  [
+    'severe',
+    'Severe: 40 mph gusts with a 42,000 lb load',
+    '40 mph',
+    '24 mph',
+    '0.00 in/hr',
+    '0.00 in/hr',
+  ],
+  [
+    'no_travel',
+    'No Travel: 3.20 in/hr snow',
+    '30 mph',
+    '19 mph',
+    '0.00 in/hr',
+    '3.20 in/hr',
+  ],
+  ['unknown', 'Unknown: no wind forecast', 'Missing', 'Missing', '0.00 in/hr', '0.00 in/hr'],
+].map(([level, cause_text, gust_text, wind_text, rain_text, snow_text]) => ({
+  level: level as CheckpointWeather['level'],
+  cause_text,
+  gust_text,
+  wind_text,
+  rain_text,
+  snow_text,
+}))
+
+// The finished weather for these routes. The levels take turns, and each route starts on another.
+export function madeUpWeatherReply(routes: { id: string; checkpoints: unknown[] }[]): Weather {
+  return {
+    status: 'done',
+    runs_past_forecast_note: null,
+    routes: routes.map(({ id, checkpoints }, route) => ({
+      id,
+      checkpoints: checkpoints.map(
+        (_checkpoint, index) => LEVEL_WEATHER[(route + index) % LEVEL_WEATHER.length],
+      ),
+    })),
   }
 }

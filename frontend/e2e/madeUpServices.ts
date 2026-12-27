@@ -1,4 +1,5 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test'
+import { madeUpWeatherReply } from '../src/api/madeUpReplies'
 
 // Made-up replies for the browser tests: nothing here reaches a real service.
 const places = {
@@ -56,6 +57,9 @@ export const test = base.extend<{ background: Background }>({
         const text = new URL(route.request().url()).searchParams.get('text') as keyof typeof places
         return route.fulfill({ json: { places: places[text] ? [places[text]] : [] } })
       })
+      await page.route('**/api/weather', (route) =>
+        route.fulfill({ json: madeUpWeatherReply(route.request().postDataJSON().routes) }),
+      )
       await page.route('https://tiles.openfreemap.org/**', (route) => {
         const { pathname } = new URL(route.request().url())
         if (pathname === '/styles/positron') return background.style(route)

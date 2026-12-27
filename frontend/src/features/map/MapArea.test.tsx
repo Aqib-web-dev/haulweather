@@ -1,8 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { StyleSpecification } from 'maplibre-gl'
 import { StrictMode } from 'react'
 import { Provider } from 'react-redux'
-import { madeUpBackupsReply, madeUpRoutesReply, madeUpTrip } from '../../api/madeUpReplies'
+import {
+  madeUpBackupsReply,
+  madeUpRoutesReply,
+  madeUpTrip,
+  madeUpWeatherReply,
+} from '../../api/madeUpReplies'
 import { makeStore } from '../../app/store'
 import { planTrip } from '../trip/useTripSearch'
 import { madeUpBackground } from './madeUpBackground'
@@ -19,7 +24,11 @@ vi.mock('./TripMap', () => ({
   default: (props: TripMapProps) => {
     if (madeUpMap.crash) throw madeUpMap.crash
     madeUpMap.props = props
-    return <div data-testid="map" />
+    return (
+      <div data-testid="map">
+        <canvas tabIndex={0} />
+      </div>
+    )
   },
 }))
 
@@ -298,4 +307,122 @@ test('keeps the map when backups arrive', async () => {
 
   expect(props().routes).toHaveLength(3)
   expect(props().selectedRouteId).toBe('route-1')
+})
+
+describe('the checkpoint card', () => {
+  const { routes } = madeUpRoutesReply(3)
+  const weather = madeUpWeatherReply(routes)
+  const card = (route = 2, mile = 150) =>
+    screen.queryByRole('group', { name: `Route ${route}, Mile ${mile}` })
+  const open = (routeId = 'route-2', circle = { x: 0, y: 0 }) =>
+    act(() => props().onOpenCheckpoint({ routeId, index: 3 }, circle))
+
+  async function openWithWeather() {
+    const plan = openPage()
+    replies.push(Response.json(madeUpRoutesReply(3)), Response.json(weather))
+    await plan(null)
+    return plan
+  }
+
+  test('opens on the map with the weather of that checkpoint, and selects its route', async () => {
+    await openWithWeather()
+    expect(props().weather).toEqual(weather)
+    expect(card()).toBeNull()
+    const fetched = vi.spyOn(globalThis, 'fetch')
+
+    open()
+
+    const { cause_text } = weather.routes[1].checkpoints[3]
+    expect(card()!.textContent).toBe(
+      `${cause_text}${routes[1].checkpoints[3].arrival_text}Close`,
+    )
+    expect(props().selectedRouteId).toBe('route-2')
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  test('says "Checking weather" until the weather is there', async () => {
+    await openMap()
+    open()
+    expect(card()!.textContent).toMatch(/^Checking weather/)
+    expect(props().weather).toBeUndefined()
+  })
+
+  test('shows only the arrival when the weather service is busy', async () => {
+    const plan = openPage()
+    replies.push(
+      Response.json(madeUpRoutesReply(3)),
+      Response.json({ status: 'busy', message: 'The weather service is busy', retry_text: null }),
+    )
+    await plan(null)
+    open()
+    expect(card()!.textContent).toBe(`${routes[1].checkpoints[3].arrival_text}Close`)
+  })
+
+  test('keeps to the part of the map without the circle', async () => {
+    await openWithWeather()
+    // The credits need more room at the bottom than the loading message does at the top.
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300)
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(600)
+    const place = () => {
+      const { top, bottom, marginLeft } = getComputedStyle(card()!)
+      return { top, bottom, marginLeft }
+    }
+    open('route-2', { x: 301, y: 140 })
+    expect(place()).toEqual({ top: '24px', bottom: 'auto', marginLeft: '0px' })
+    open('route-2', { x: 299, y: 138 })
+    expect(place()).toEqual({ top: 'auto', bottom: '46px', marginLeft: 'auto' })
+  })
+
+  test('closes with its button, which gives the map the focus', async () => {
+    await openWithWeather()
+    open()
+    const close = screen.getByRole('button', { name: 'Close' })
+    close.focus()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    fireEvent.click(close)
+    expect(card()).toBeNull()
+    expect(document.activeElement?.tagName).toBe('CANVAS')
+    // Or the page jumps to the top of the map.
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
+    expect(props().selectedRouteId).toBe('route-2')
+  })
+
+  test.each([
+    ['a tap elsewhere', () => props().onCloseCheckpoint()],
+    ['another route', () => props().onSelectRoute('route-1')],
+  ])('closes with %s', async (_what, close) => {
+    await openWithWeather()
+    open()
+    act(close)
+    expect(card()).toBeNull()
+  })
+
+  test('closes with a new search', async () => {
+    const plan = await openWithWeather()
+    open()
+    await plan()
+    screen.getByTestId('map')
+    expect(card()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+  })
+})
+
+test('explains the colours once there are some, for as long as there is a map', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const legend = () => screen.queryByRole('group', { name: 'Risk levels' })
+  await openMap()
+  expect(legend()).toBeNull()
+  // Its place is kept, or the map would change size in the driver's hands.
+  screen.getByText('Moderate')
+
+  cleanup()
+  const plan = openPage()
+  const { routes } = madeUpRoutesReply(3)
+  replies.push(Response.json(madeUpRoutesReply(3)), Response.json(madeUpWeatherReply(routes)))
+  await plan(null)
+  // Not in the map, where it would cover something.
+  expect(legend()!.closest('[data-testid="map"]')).toBeNull()
+
+  act(() => props().onMapError(new Error('broken')))
+  expect(screen.queryByText('Moderate')).toBeNull()
 })

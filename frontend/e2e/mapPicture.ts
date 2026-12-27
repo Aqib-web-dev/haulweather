@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { madeUpRoutesReply } from '../src/api/madeUpReplies'
 import type { LongitudeLatitude } from '../src/api/tripApi'
+import { LEVELS } from '../src/common/levels'
 import { TILE_COLOR } from './madeUpServices'
 
 // What the map shows, read from its picture. For the 3 made-up routes.
@@ -49,41 +50,86 @@ function placeOnMap(
   }
 }
 
+// Where a place is on the map now. A new size and a zoom both keep the middle of the map where it
+// is.
+export async function pixelOf(
+  page: Page,
+  place: LongitudeLatitude,
+  moved: Moved = {},
+): Promise<Pixel> {
+  const size = (await map(page).boundingBox())!
+  const { x: movedX = 0, y: movedY = 0, scale = 1, fittedAt = size } = moved
+  const { x, y } = placeOnMap(place, fittedAt)
+  return {
+    x: size.width / 2 + (x - fittedAt.width / 2) * scale + movedX,
+    y: size.height / 2 + (y - fittedAt.height / 2) * scale + movedY,
+  }
+}
+
+// The colours, such as "#1a1a1a", in a square around each place, read from one picture of the map.
+async function colorsAround(
+  page: Page,
+  places: LongitudeLatitude[],
+  reach: number,
+  moved?: Moved,
+): Promise<string[][]> {
+  const picture = (await map(page).screenshot()).toString('base64')
+  const pixels = await Promise.all(places.map((place) => pixelOf(page, place, moved)))
+  return page.evaluate(
+    async ({ picture, pixels, reach }) => {
+      const bytes = Uint8Array.from(atob(picture), (letter) => letter.charCodeAt(0))
+      const image = await createImageBitmap(new Blob([bytes]))
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      canvas.drawImage(image, 0, 0)
+      const side = 2 * reach + 1
+      return pixels.map(({ x, y }) => {
+        const [left, top] = [Math.round(x) - reach, Math.round(y) - reach]
+        const { data } = canvas.getImageData(left, top, side, side)
+        return Array.from({ length: side * side }, (_, index) => {
+          const bands = [...data.slice(4 * index, 4 * index + 3)]
+          return `#${bands.map((band) => band.toString(16).padStart(2, '0')).join('')}`
+        })
+      })
+    },
+    { picture, pixels, reach },
+  )
+}
+
+// How many pixels of each level's colour are in a square around each place. Nothing is mixed into
+// the middle of a line or a circle, so its colour is exact there.
+export async function levelPixels(
+  page: Page,
+  places: LongitudeLatitude[],
+  reach: number,
+  moved?: Moved,
+) {
+  const squares = await colorsAround(page, places, reach, moved)
+  return squares.map((colors) => {
+    const counts: Record<string, number> = {}
+    for (const [level, { color }] of Object.entries(LEVELS)) {
+      const count = colors.filter((each) => each === color).length
+      if (count) counts[level] = count
+    }
+    return counts
+  })
+}
+
+const bandsOf = (color: string) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
+
 // Of the 169 pixels around a place. An unselected route covers about 35 of them.
 const ENOUGH_INK = 20
 
 // Reads the picture itself: the background's colour, which routes are where they should be, and
 // which one is drawn widest.
-async function look(page: Page, moved: Moved = {}) {
-  const size = (await map(page).boundingBox())!
-  const picture = (await map(page).screenshot()).toString('base64')
-  const { x: movedX = 0, y: movedY = 0, scale = 1, fittedAt = size } = moved
-  // A new size and a zoom both keep the middle of the map where it is.
-  const at = (place: LongitudeLatitude) => {
-    const { x, y } = placeOnMap(place, fittedAt)
-    return {
-      x: Math.round(size.width / 2 + (x - fittedAt.width / 2) * scale + movedX),
-      y: Math.round(size.height / 2 + (y - fittedAt.height / 2) * scale + movedY),
-    }
-  }
-  const { color, ink } = await page.evaluate(
-    async ({ picture, quiet, places }) => {
-      const bytes = Uint8Array.from(atob(picture), (letter) => letter.charCodeAt(0))
-      const image = await createImageBitmap(new Blob([bytes]))
-      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!
-      canvas.drawImage(image, 0, 0)
-      const [red, green, blue] = canvas.getImageData(quiet.x, quiet.y, 1, 1).data
-      const color = `#${[red, green, blue].map((part) => part.toString(16).padStart(2, '0')).join('')}`
-      const ink = places.map(({ x, y }) => {
-        const { data } = canvas.getImageData(x - 6, y - 6, 13, 13)
-        let total = 0
-        for (let index = 0; index < data.length; index += 4) total += (green - data[index + 1]) / green
-        return Math.round(total)
-      })
-      return { color, ink }
-    },
-    { picture, quiet: at(AWAY_FROM_ROUTES), places: Object.values(ON_ROUTES).map(at) },
-  )
+async function look(page: Page, moved?: Moved) {
+  const places = [AWAY_FROM_ROUTES, ...Object.values(ON_ROUTES)]
+  const [quiet, ...squares] = await colorsAround(page, places, 6, moved)
+  const color = quiet[(quiet.length - 1) / 2]
+  const background = bandsOf(color)
+  // Every level's colour is further than this from every background, so none counts more.
+  const isInk = (each: string) =>
+    bandsOf(each).some((band, index) => Math.abs(band - background[index]) > 60)
+  const ink = squares.map((colors) => colors.filter(isInk).length)
   const ids = Object.keys(ON_ROUTES)
   return {
     color,
@@ -100,10 +146,10 @@ export const expectView = (page: Page, view: Partial<typeof firstView>, moved?: 
 
 // With a finger, where `tap` uses the mouse.
 export async function touch(page: Page, place: LongitudeLatitude) {
-  await map(page).tap({ position: placeOnMap(place, (await map(page).boundingBox())!) })
+  await map(page).tap({ position: await pixelOf(page, place) })
 }
 
 export async function tap(page: Page, place: LongitudeLatitude, off: Partial<Pixel> = {}) {
-  const { x, y } = placeOnMap(place, (await map(page).boundingBox())!)
+  const { x, y } = await pixelOf(page, place)
   await map(page).click({ position: { x: x + (off.x ?? 0), y: y + (off.y ?? 0) } })
 }

@@ -7,7 +7,6 @@ import traceback
 import weakref
 from datetime import UTC, datetime, timedelta, timezone
 from http.client import IncompleteRead
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread, current_thread
 from unittest.mock import Mock, patch
 from urllib.error import URLError
@@ -27,15 +26,13 @@ from trips.clients.tomtom import (
 )
 from trips.services.routes import stays_in_us
 from trips.tests.made_up_tomtom import (
-    MadeUpResponse,
     country_section,
     json_error,
-    json_response,
-    refusal,
     route_result,
     routes_response,
     xml_error,
 )
+from trips.tests.made_up_web import MadeUpResponse, TricklingServer, json_response, refusal
 
 KEY = "made-up-key-123"
 REAL_URLOPEN = tomtom.urlopen
@@ -502,33 +499,6 @@ class BackupTests(TomTomRoutesTestCase):
             with self.subTest(replies=replies):
                 self.reply_by_circle(*replies)
                 self.assert_fails(self.fetch, requests=2, failures=2)
-
-
-class TricklingServer:
-    """A real server on this computer that sends a byte now and then, for 5 seconds."""
-
-    def __init__(self, test, status=200):
-        stop = self.stop = Event()
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                self.send_response(status)
-                self.send_header("Content-Length", "1000000")
-                self.end_headers()
-                for _ in range(250):
-                    if stop.wait(0.02):
-                        break
-                    self.wfile.write(b" ")
-
-            def log_message(self, *details):
-                pass
-
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{server.server_port}"
-        Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
-        test.addCleanup(server.server_close)
-        test.addCleanup(server.shutdown)
-        test.addCleanup(stop.set)  # cleanups run last first
 
 
 def wait_for_logs(logs, count):

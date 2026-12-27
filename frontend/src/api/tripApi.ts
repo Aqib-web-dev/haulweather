@@ -1,4 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
+import type { Level } from '../common/levels'
+import { countRefusals, type ReplyOrWait } from '../common/useWaitingQuery'
 import type { Trip } from '../features/trip/tripSlice'
 
 export type Place = {
@@ -67,15 +69,37 @@ export type BackupsReply = Pick<
   'routes' | 'extra_time_texts' | 'route_count_note' | 'heatmap_grid'
 >
 
+export type CheckpointWeather = {
+  level: Level
+  cause_text: string
+  gust_text: string
+  wind_text: string
+  rain_text: string
+  snow_text: string
+}
+
+// The routes and their checkpoints are in the order they were sent.
+export type Weather = {
+  status: 'done'
+  runs_past_forecast_note: string | null
+  routes: { id: string; checkpoints: CheckpointWeather[] }[]
+}
+
 type RoutesSearch = { searchNumber: number; trip: Trip }
 type BackupsSearch = RoutesSearch & { firstReply: RoutesReply }
+type WeatherSearch = {
+  searchNumber: number
+  search_hour: string
+  load_lb: number
+  routes: TruckRoute[]
+}
 
 // The whole route. Each piece starts with the point the one before ended on, so that is left out.
 function joinLines(checkpoints: Checkpoint[]): LongitudeLatitude[] {
   return checkpoints.flatMap(({ line }, index) => (index === 0 ? line : line.slice(1)))
 }
 
-// Never retried automatically, because each try can use up a TomTom lookup.
+// A failed request is never sent again by itself, because a routes one can use up a TomTom lookup.
 export const tripApi = createApi({
   reducerPath: 'tripApi',
   baseQuery: fetchBaseQuery({
@@ -110,6 +134,36 @@ export const tripApi = createApi({
         },
       }),
       serializeQueryArgs: ({ queryArgs }) => queryArgs.searchNumber,
+    }),
+    // Start it with askAgainAfterWait, or it stops at the first wait.
+    getWeather: build.query<ReplyOrWait<Weather>, WeatherSearch>({
+      query: ({ search_hour, load_lb, routes }) => ({
+        url: 'weather',
+        method: 'POST',
+        body: {
+          search_hour,
+          load_lb,
+          routes: routes.map((route) => ({
+            id: route.id,
+            name: route.name,
+            distance_miles: route.distance_miles,
+            driving_seconds: route.driving_seconds,
+            rest_seconds: route.rest_seconds,
+            checkpoints: route.checkpoints.map(({ mile, latitude, longitude, arrive_at }) => ({
+              mile,
+              latitude,
+              longitude,
+              arrive_at,
+            })),
+          })),
+        },
+      }),
+      // Not the whole request, for the same reason as above.
+      serializeQueryArgs: ({ queryArgs: { searchNumber, routes } }) => ({
+        searchNumber,
+        routeIds: routes.map((route) => route.id),
+      }),
+      merge: countRefusals('The weather service is busy'),
     }),
   }),
 })

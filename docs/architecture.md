@@ -36,7 +36,7 @@ backend/
   trips/                  the only Django app
     apps.py, urls.py, views.py, serializers.py, throttles.py
     clients/              tomtom.py, open_meteo.py (the only files that call outside services),
-                          time_limit.py
+                          time_limit.py, web_requests.py
     services/             routes.py, checkpoints.py, time_zones.py, risk.py,
                           recommendation.py, heatmap.py
     tests/                test_risk.py, test_checkpoints.py and so on
@@ -83,6 +83,7 @@ replace just those. The files in `services/` don't use Django, so their tests ar
 | `clients/tomtom.py` | Place search, routes, backup routes and the credit text. The only file that reads the TomTom key |
 | `clients/open_meteo.py` | Fetches, saves and reuses forecasts, and counts them. The only file that reads the Worker's secret |
 | `clients/time_limit.py` | Stops waiting for a request once its time is up. Calls no outside service itself |
+| `clients/web_requests.py` | Opens an address without following redirects, and unzips replies. `tomtom.py` and `open_meteo.py` both use it |
 | `services/routes.py` | Distances, simpler lines, and how different two routes are |
 | `services/checkpoints.py` | Checkpoints, the piece of line each one covers, arrival times, rests and truck position |
 | `services/time_zones.py` | The one time zone function, and turning typed times into UTC (Q29) |
@@ -123,6 +124,8 @@ in plain words, plus the field name for form errors. The page shows the message.
 
 - Batches of up to 100 places go out one at a time. A lock makes sure two visitors'
   batches never overlap.
+- One call for forecasts starts nothing new after 50 seconds. The reply then says to ask again
+  in 1 second, and what was fetched stays saved.
 - Before each batch, `open_meteo.py` checks its own count for the last minute, hour and day.
 - Each forecast is saved under its place and the search's start hour, stored compactly.
 - Each try has 20 seconds in total, however slowly the reply arrives. Running out of time is

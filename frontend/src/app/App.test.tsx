@@ -1,7 +1,12 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { Provider } from 'react-redux'
-import { madeUpBackupsReply, madeUpRoutesReply, madeUpTrip } from '../api/madeUpReplies'
+import {
+  madeUpBackupsReply,
+  madeUpRoutesReply,
+  madeUpTrip,
+  madeUpWeatherReply,
+} from '../api/madeUpReplies'
 import App from './App'
 import { makeStore } from './store'
 
@@ -17,14 +22,21 @@ const enterTrip = 'Enter a trip to see its routes here.'
 
 type Sent = { path: string; answer: (body: unknown, status?: number) => Promise<void> }
 let sent: Sent[]
+// Used up in turn. With none left, the weather is done at once.
+let weatherReplies: unknown[]
 
 beforeEach(() => {
   vi.useFakeTimers()
   sent = []
+  weatherReplies = []
   vi.stubGlobal('fetch', async (request: Request) => {
     const { pathname, searchParams } = new URL(request.url)
     if (pathname === '/api/places') {
       return Response.json({ places: [searchParams.get('text') === 'dall' ? origin : destination] })
+    }
+    if (pathname === '/api/weather') {
+      const { routes } = await request.json()
+      return Response.json(weatherReplies.shift() ?? madeUpWeatherReply(routes))
     }
     return new Promise<Response>((resolve) => {
       const answer = (body: unknown, status = 200) => {
@@ -179,7 +191,9 @@ const selected = () => summaries().flatMap((radio, index) => (radio.checked ? [i
 const headings = () =>
   screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
 const arrivals = () =>
-  [...screen.getByRole('list').children].map((row) => row.lastElementChild!.textContent)
+  [...screen.getByRole('list').children].map(
+    (row) => within(row as HTMLElement).getByText(/after departure$/).textContent,
+  )
 const arrivalsInReply = (index: number) =>
   madeUpRoutesReply(3).routes[index].checkpoints.map((checkpoint) => checkpoint.arrival_text)
 
@@ -244,4 +258,44 @@ test('clears the lists on a new search, and selects its first route', async () =
 
   await sent[1].answer(madeUpRoutesReply(3))
   expect(selected()).toEqual([1])
+})
+
+test('shows the routes but no levels while the weather waits, then counts down and finishes', async () => {
+  weatherReplies = [{ status: 'waiting', wait_seconds: 40, was_refused: false }]
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(3))
+
+  screen.getByText('Checking the weather')
+  screen.getByText(/^Getting the rest of the weather in (39|40) seconds$/, {
+    ignore: ':not([aria-hidden])',
+  })
+  expect(summaries()).toHaveLength(3)
+  // The legend's words are there too, but hidden until the levels are.
+  const levels = screen.getAllByText(/Low|Moderate|High|Severe|No Travel|Unknown/)
+  expect(levels.filter((word) => getComputedStyle(word).visibility !== 'hidden')).toEqual([])
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Planning…' }).disabled).toBe(true)
+  screen.getByRole('button', { name: 'Cancel' })
+
+  await wait(40_000)
+
+  expect(screen.queryByText('Checking the weather')).toBeNull()
+  expect(screen.queryByText(/^Getting the rest/)).toBeNull()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Plan' }).disabled).toBe(false)
+})
+
+test('keeps the routes when the weather is busy, and Retry asks only for the weather', async () => {
+  const busy = { status: 'busy', message: 'The weather service is busy', retry_text: null }
+  weatherReplies = [busy]
+  await planTrip()
+  await sent[0].answer(madeUpRoutesReply(2))
+  await sent[1].answer({ message: "Couldn't get routes" }, 502)
+  expect(screen.getByRole('alert').textContent).toContain('The weather service is busy')
+  expect(summaries()).toHaveLength(2)
+
+  click('Retry')
+  await wait(100)
+
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(summaries()).toHaveLength(2)
+  expect(sent).toHaveLength(2)
 })

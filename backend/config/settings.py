@@ -43,6 +43,13 @@ CACHES = {
         # Room for 10,000 visitors, with one entry for each of the 3 limits.
         "OPTIONS": {"MAX_ENTRIES": 30_000},
     },
+    "forecasts": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "forecasts",
+        "TIMEOUT": 3 * 60 * 60,  # 3 hours, so a search's weather and heatmap can share them
+        # As many places as Open-Meteo allows in a day, at about 8 KB each.
+        "OPTIONS": {"MAX_ENTRIES": 10_000},
+    },
 }
 
 # All sums are in UTC. Left unset, Django sets the process to America/Chicago.

@@ -4,7 +4,6 @@ The key is part of every web address, so no address, reply or original error is 
 or passed on.
 """
 
-import gzip
 import json
 import logging
 import sys
@@ -14,11 +13,12 @@ from datetime import UTC, datetime
 from functools import partial
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import Request
 
 from django.conf import settings
 
 from trips.clients.time_limit import run_within, start
+from trips.clients.web_requests import read_body, urlopen
 from trips.services.routes import METRES_PER_MILE, Point, TruckRoute, distance_miles
 
 logger = logging.getLogger(__name__)
@@ -69,15 +69,6 @@ class NoRouteError(TomTomError):
     """TomTom has no route between the places, or no road near one of them."""
 
 
-class _RefuseRedirects(HTTPRedirectHandler):
-    def redirect_request(self, *details):
-        return None  # so a redirect is an HTTPError
-
-
-# Following a redirect would be a second request, and could send the key to another host.
-urlopen = build_opener(_RefuseRedirects).open
-
-
 @dataclass(frozen=True)
 class Place:
     label: str
@@ -86,16 +77,9 @@ class Place:
     state_code: str
 
 
-def _read_body(response) -> bytes:
-    body = response.read()
-    if response.headers.get("Content-Encoding") == "gzip":
-        body = gzip.decompress(body)
-    return body
-
-
 def _says_no_route(refusal: HTTPError) -> bool:
     try:
-        return json.loads(_read_body(refusal))["detailedError"]["code"] in NO_ROUTE_CODES
+        return json.loads(read_body(refusal))["detailedError"]["code"] in NO_ROUTE_CODES
     except Exception:  # some refusals are XML, and any of them can be cut off
         return False
 
@@ -114,7 +98,7 @@ def _fetch_json(path: str, parameters: dict, seconds: float, is_routing=False):
     try:
         request = Request(f"{BASE_URL}{path}?{query}", headers={"Accept-Encoding": "gzip"})
         with urlopen(request, timeout=seconds) as response:
-            body = _read_body(response)
+            body = read_body(response)
         return json.loads(body)
     except Exception as error:  # every failure, whatever its kind, must lose the address
         if is_routing and isinstance(error, HTTPError) and _says_no_route(error):

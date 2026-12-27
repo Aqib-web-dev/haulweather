@@ -1,10 +1,13 @@
-"""Checks everything the page sends, and builds the replies about routes."""
+"""Checks everything the page sends, and builds the replies about routes and weather."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
+from math import ceil
 
 from rest_framework import serializers
 
+from trips.clients.open_meteo import Busy, Waiting
 from trips.clients.tomtom import ALLOWED_STATES, Place
 from trips.services.checkpoints import (
     Checkpoint,
@@ -17,6 +20,15 @@ from trips.services.checkpoints import (
 )
 from trips.services.heatmap import grid_points
 from trips.services.recommendation import route_id
+from trips.services.risk import (
+    Forecast,
+    cause_text,
+    gust_number,
+    level_with_load,
+    rain_number,
+    snow_number,
+    wind_number,
+)
 from trips.services.routes import MOST_ROUTES, Point, TruckRoute, distance_miles
 from trips.services.time_zones import (
     FURTHEST_AHEAD,
@@ -32,6 +44,8 @@ from trips.services.time_zones import (
 
 TOO_SHORT = "Type at least 3 letters"
 PLAN_AGAIN = "Plan the trip again to look for other routes"
+WEATHER_AGAIN = "Plan the trip again to see the weather"
+PAST_FORECAST = "The forecast doesn't reach the end of this trip. Try leaving earlier."
 UNREADABLE = "Couldn't read that request. Reload the page and try again"
 PICK_START = "Pick a starting place from the list"
 HOW_TO_FIX = {
@@ -51,6 +65,14 @@ MOST_LINE_POINTS = 20_000
 # so a made-up line that crossed the country thousands of times would tie up the server.
 MOST_LINE_MILES = 10_000
 MOST_DRIVING_SECONDS = 14 * 24 * 3600
+
+MOST_CHECKPOINTS = 600
+# The latest departure, up to an hour after the search hour, and then the longest drive.
+MOST_TRIP_TIME = (
+    timedelta(hours=1)
+    + FURTHEST_AHEAD
+    + timedelta(seconds=MOST_DRIVING_SECONDS + rest_seconds(MOST_DRIVING_SECONDS))
+)
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 SLIDER_HOURS = 48
@@ -216,6 +238,57 @@ class BackupsSerializer(serializers.Serializer):
         return [route for _, route in kept]
 
 
+class CheckpointSerializer(serializers.Serializer):
+    mile = NumberField(min_value=0, max_value=MOST_LINE_MILES)
+    latitude = _latitude()
+    longitude = _longitude()
+    arrive_at = serializers.DateTimeField(input_formats=[TIME_FORMAT])
+
+
+class WeatherRouteSerializer(serializers.Serializer):
+    id = serializers.ChoiceField([route_id(number + 1) for number in range(MOST_ROUTES)])
+    name = serializers.CharField(max_length=50)
+    distance_miles = NumberField(min_value=0, max_value=MOST_LINE_MILES)
+    driving_seconds = NumberField(min_value=0, max_value=MOST_DRIVING_SECONDS)
+    rest_seconds = NumberField(min_value=0, max_value=MOST_DRIVING_SECONDS)
+    checkpoints = CheckpointSerializer(many=True, min_length=2, max_length=MOST_CHECKPOINTS)
+
+    def validate_checkpoints(self, checkpoints: list[dict]) -> list[dict]:
+        if any(a["mile"] >= b["mile"] for a, b in pairwise(checkpoints)):
+            raise serializers.ValidationError("The miles must be in order")
+        return checkpoints
+
+
+class WeatherSerializer(serializers.Serializer):
+    """The routes the page wants the weather for. Needs `now` in the context."""
+
+    search_hour = serializers.DateTimeField(input_formats=[TIME_FORMAT])
+    load_lb = serializers.IntegerField(min_value=0, max_value=MOST_LOAD_LB)
+    routes = WeatherRouteSerializer(many=True, min_length=1, max_length=MOST_ROUTES)
+
+    def validate_search_hour(self, search_hour: datetime) -> datetime:
+        now = self.context["now"]
+        # The minute is for a server clock that was put back a little after the search.
+        if not now - timedelta(hours=3) <= search_hour <= now + timedelta(minutes=1):
+            raise serializers.ValidationError("Not the hour of a recent search")
+        if search_hour.minute or search_hour.second:
+            raise serializers.ValidationError("Not a whole hour")
+        return search_hour
+
+    def validate_routes(self, routes: list[dict]) -> list[dict]:
+        if len({route["id"] for route in routes}) < len(routes):
+            raise serializers.ValidationError("Two routes have the same id")
+        return routes
+
+    def validate(self, sent):
+        earliest = sent["search_hour"]
+        latest = earliest + MOST_TRIP_TIME
+        for route in sent["routes"]:
+            if any(not earliest <= stop["arrive_at"] <= latest for stop in route["checkpoints"]):
+                raise serializers.ValidationError("Not an arrival on this trip")
+        return sent
+
+
 def time_reply(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime(TIME_FORMAT)
 
@@ -302,3 +375,76 @@ def slider_reply(depart_at: datetime, zone) -> list[dict]:
         }
         for moment in moments
     ]
+
+
+def _count_text(count: int, thing: str) -> str:
+    return f"{count} {thing}{'' if count == 1 else 's'}"
+
+
+def about_hours_text(seconds: float) -> str:
+    """Such as "about 2 hours". Rounded up, so never too early."""
+    return f"about {_count_text(max(1, ceil(seconds / 3600)), 'hour')}"
+
+
+def _retry_text(seconds: int) -> str:
+    minutes = ceil(seconds / 60)
+    when = f"about {_count_text(minutes, 'minute')}" if minutes < 60 else about_hours_text(seconds)
+    return f"Try again in {when}"
+
+
+def not_ready_reply(result: Waiting | Busy) -> dict:
+    """What the page gets when we don't have every forecast yet. Never any levels."""
+    if isinstance(result, Waiting):
+        return {
+            "status": "waiting",
+            "wait_seconds": result.wait_seconds,
+            "was_refused": result.was_refused,
+        }
+    return {
+        "status": "busy",
+        "message": "The weather service is busy",
+        "retry_text": None if result.retry_seconds is None else _retry_text(result.retry_seconds),
+    }
+
+
+def _reading_text(value: float | None, number: Callable[[float], str], unit: str) -> str:
+    return "Missing" if value is None else f"{number(value)} {unit}"
+
+
+def _checkpoint_weather(forecast: Forecast, arrive_at: datetime, load_lb: int) -> dict:
+    readings = forecast.readings_at(arrive_at)
+    return {
+        "level": level_with_load(readings, load_lb).name.lower(),
+        "cause_text": cause_text(readings, load_lb),
+        "gust_text": _reading_text(readings.gust_mph, gust_number, "mph"),
+        "wind_text": _reading_text(readings.wind_mph, wind_number, "mph"),
+        "rain_text": _reading_text(readings.rain_in, rain_number, "in/hr"),
+        "snow_text": _reading_text(readings.snow_in, snow_number, "in/hr"),
+    }
+
+
+def checkpoint_places(routes: list[dict]) -> list[Point]:
+    return [
+        (checkpoint["latitude"], checkpoint["longitude"])
+        for route in routes
+        for checkpoint in route["checkpoints"]
+    ]
+
+
+def weather_reply(routes: list[dict], forecasts: list[Forecast], load_lb: int) -> dict:
+    """The forecasts are for `checkpoint_places`, in the same order."""
+    remaining = iter(forecasts)
+    runs_past = False
+    replies = []
+    for route in routes:
+        checkpoints = []
+        for checkpoint in route["checkpoints"]:
+            forecast, arrive_at = next(remaining), checkpoint["arrive_at"]
+            runs_past = runs_past or forecast.ends_before(arrive_at)
+            checkpoints.append(_checkpoint_weather(forecast, arrive_at, load_lb))
+        replies.append({"id": route["id"], "checkpoints": checkpoints})
+    return {
+        "status": "done",
+        "runs_past_forecast_note": PAST_FORECAST if runs_past else None,
+        "routes": replies,
+    }

@@ -1,23 +1,43 @@
 import { act, renderHook } from '@testing-library/react'
 import { StrictMode, type ReactNode } from 'react'
 import { Provider } from 'react-redux'
-import { madeUpBackupsReply, madeUpRoutesReply, madeUpTrip } from '../../api/madeUpReplies'
+import {
+  madeUpBackupsReply,
+  madeUpRoutesReply,
+  madeUpTrip,
+  madeUpWeatherReply,
+} from '../../api/madeUpReplies'
+import type { TruckRoute } from '../../api/tripApi'
 import { makeStore } from '../../app/store'
-import { selectRoute } from './tripSlice'
+import { openCheckpoint, selectRoute } from './tripSlice'
 import { planTrip, useTripSearch } from './useTripSearch'
 
 type Sent = { path: string; body: unknown; signal: AbortSignal; answer: (reply: Response) => void }
 
+// The requests that reach TomTom, and apart from them the ones for the weather.
 let sent: Sent[]
+let weatherSent: Sent[]
+// Used up in turn. With none left, the weather is done at once.
+let weatherReplies: unknown[]
+let isWeatherHeld: boolean
 
 beforeEach(() => {
   vi.useFakeTimers()
   sent = []
+  weatherSent = []
+  weatherReplies = []
+  isWeatherHeld = false
   // Each request waits for the test to answer it, even after it is aborted.
   vi.stubGlobal('fetch', async (request: Request) => {
     const body = await request.json()
     return new Promise<Response>((answer) => {
-      sent.push({ path: new URL(request.url).pathname, body, signal: request.signal, answer })
+      const path = new URL(request.url).pathname
+      const isWeather = path === '/api/weather'
+      const requests = isWeather ? weatherSent : sent
+      requests.push({ path, body, signal: request.signal, answer })
+      if (!isWeather || isWeatherHeld) return
+      const reply = weatherReplies.shift() ?? madeUpWeatherReply(body.routes)
+      answer(reply instanceof Response ? reply : Response.json(reply))
     })
   })
 })
@@ -50,6 +70,7 @@ function openPage() {
     store,
     search,
     useSearch,
+    wrapper,
     savedReplies: () => Object.keys(store.getState().tripApi.queries),
     plan: async (trip = madeUpTrip) => {
       act(() => store.dispatch(planTrip(trip)))
@@ -275,6 +296,28 @@ test('names the box at fault, but only if the form has it', async () => {
   expect(search.current.error).toEqual({ message: 'Pick a colour', canRetry: false })
 })
 
+test("doesn't redraw for a part of the trip it doesn't read", async () => {
+  const { store, plan, wrapper } = openPage()
+  await plan()
+  await answer(0, madeUpRoutesReply(3))
+  act(() => store.dispatch(selectRoute('route-1')))
+  let drawCount = 0
+  renderHook(
+    () => {
+      drawCount += 1
+      return useTripSearch()
+    },
+    { wrapper },
+  )
+  const firstCount = drawCount
+
+  act(() => store.dispatch(openCheckpoint({ routeId: 'route-1', index: 3 })))
+  expect(drawCount).toBe(firstCount)
+
+  act(() => store.dispatch(selectRoute('route-2')))
+  expect(drawCount).toBeGreaterThan(firstCount)
+})
+
 // The form loops, and the map redraws, if they get a new object each time.
 test('gives the same error, routes and grid until there is a new reply', async () => {
   const { store } = openPage()
@@ -450,4 +493,409 @@ test('keeps the results, and sends nothing again, on focus, on reconnecting and 
 
   expect(search.current.routes).toHaveLength(3)
   expect(sent).toHaveLength(1)
+})
+
+describe('the weather', () => {
+  const wait = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds))
+  const waiting = { status: 'waiting', wait_seconds: 40, was_refused: false }
+  const refused = { ...waiting, was_refused: true }
+  const busy = {
+    status: 'busy',
+    message: 'The weather service is busy',
+    retry_text: 'Try again in about 40 minutes',
+  }
+  const failure = () =>
+    Response.json({ message: 'Something went wrong on our side' }, { status: 500 })
+  const routeIds = (index: number) =>
+    (weatherSent[index].body as { routes: TruckRoute[] }).routes.map(({ id }) => id)
+
+  async function answerWeather(index: number, body: unknown) {
+    weatherSent[index].answer(Response.json(body))
+    await settle()
+  }
+
+  async function expectNoMoreRequests() {
+    const counts = [sent.length, weatherSent.length]
+    await wait(3_600_000)
+    expect([sent.length, weatherSent.length]).toEqual(counts)
+  }
+
+  test('is asked for straight away when no backups are needed, with only what it takes', async () => {
+    isWeatherHeld = true
+    const { search, plan } = openPage()
+    const reply = madeUpRoutesReply(3)
+    await plan()
+    expect(weatherSent).toHaveLength(0)
+
+    await answer(0, reply)
+
+    expect(search.current).toMatchObject({
+      step: 'weather',
+      routes: reply.routes,
+      weather: undefined,
+    })
+    expect(weatherSent).toHaveLength(1)
+    expect(weatherSent[0].body).toEqual({
+      search_hour: reply.search_hour,
+      load_lb: madeUpTrip.load_lb,
+      routes: reply.routes.map((route) => ({
+        id: route.id,
+        name: route.name,
+        distance_miles: route.distance_miles,
+        driving_seconds: route.driving_seconds,
+        rest_seconds: route.rest_seconds,
+        checkpoints: route.checkpoints.map(({ mile, latitude, longitude, arrive_at }) => ({
+          mile,
+          latitude,
+          longitude,
+          arrive_at,
+        })),
+      })),
+    })
+
+    const weather = madeUpWeatherReply(reply.routes)
+    await answerWeather(0, weather)
+    expect(search.current).toMatchObject({ step: 'ready', weather, weatherError: undefined })
+    await expectNoMoreRequests()
+  })
+
+  test('waits for the backups, and covers theirs too', async () => {
+    isWeatherHeld = true
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(1))
+    await wait(60_000)
+    expect(search.current.step).toBe('backups')
+    expect(weatherSent).toHaveLength(0)
+
+    await answer(1, madeUpBackupsReply(1, 3))
+
+    expect(search.current.step).toBe('weather')
+    expect(weatherSent).toHaveLength(1)
+    expect(routeIds(0)).toEqual(['route-1', 'route-2', 'route-3'])
+  })
+
+  test('covers the first routes when the backups fail', async () => {
+    isWeatherHeld = true
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(2))
+    expect(weatherSent).toHaveLength(0)
+
+    await answer(1, routesFailed, 502)
+
+    expect(search.current.step).toBe('weather')
+    expect(weatherSent).toHaveLength(1)
+    expect(routeIds(0)).toEqual(['route-1', 'route-2'])
+  })
+
+  test('is never asked for when there are no routes', async () => {
+    const { plan } = openPage()
+    await plan()
+    await answer(0, routesFailed, 502)
+
+    await wait(60_000)
+
+    expect(weatherSent).toHaveLength(0)
+  })
+
+  test('shows nothing but the wait until all of it is there', async () => {
+    weatherReplies = Array.from({ length: 5 }, () => waiting)
+    const { search, plan } = openPage()
+    await plan()
+    const reply = madeUpRoutesReply(3)
+    const { routes } = reply
+    await answer(0, reply)
+    for (let count = 1; count <= 5; count += 1) {
+      expect(weatherSent).toHaveLength(count)
+      expect(search.current).toMatchObject({
+        step: 'weather',
+        routes,
+        weather: undefined,
+        weatherWait: { seconds: 40 },
+        weatherError: undefined,
+      })
+      await wait(40_000)
+    }
+
+    expect(search.current).toMatchObject({
+      step: 'ready',
+      weather: madeUpWeatherReply(routes),
+      weatherWait: undefined,
+    })
+    weatherSent.forEach(({ body }) => expect(body).toEqual(weatherSent[0].body))
+    await expectNoMoreRequests()
+  })
+
+  test('is busy at the fourth refusal. Retry repeats only it, and counts from 0', async () => {
+    weatherReplies = Array.from({ length: 7 }, () => refused)
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(2))
+    await answer(1, routesFailed, 502)
+    await wait(100_000)
+    expect(search.current.step).toBe('weather')
+    expect(search.current.weatherWait).toBeDefined()
+
+    await wait(40_000)
+    expect(search.current).toMatchObject({
+      step: 'ready',
+      weather: undefined,
+      weatherWait: undefined,
+      weatherError: { message: 'The weather service is busy', canRetry: true },
+    })
+    expect(search.current.routes).toHaveLength(2)
+    expect(weatherSent).toHaveLength(4)
+    await expectNoMoreRequests()
+
+    act(() => search.current.retryWeather())
+    await settle()
+    expect(search.current).toMatchObject({ step: 'weather', weatherError: undefined })
+    await wait(100_000)
+    expect(search.current.step).toBe('weather')
+    await wait(40_000)
+
+    expect(search.current.step).toBe('ready')
+    expect(search.current.weather?.routes).toHaveLength(2)
+    expect(weatherSent).toHaveLength(8)
+    // The backups that failed are not asked for again.
+    expect(paths()).toEqual(['/api/routes', '/api/routes/backups'])
+  })
+
+  test.each([
+    ['busy', () => busy, 'The weather service is busy. Try again in about 40 minutes'],
+    ['a failure', failure, 'Something went wrong on our side'],
+    ['an error page', () => new Response('', { status: 502 }), 'Something went wrong on our side'],
+  ])('keeps the routes after %s, and Retry gets the weather', async (_name, reply, message) => {
+    weatherReplies = [reply()]
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+    expect(search.current).toMatchObject({
+      step: 'ready',
+      weather: undefined,
+      weatherError: { message, canRetry: true },
+      error: undefined,
+    })
+    expect(search.current.routes).toHaveLength(3)
+
+    act(() => search.current.retryWeather())
+    await settle()
+
+    expect(search.current.weather?.routes).toHaveLength(3)
+    expect(weatherSent).toHaveLength(2)
+    expect(weatherSent[1].body).toEqual(weatherSent[0].body)
+    expect(sent).toHaveLength(1)
+  })
+
+  // A failure keeps the reply before it, and the refusals counted in it.
+  test('counts the refusals from 0 on a Retry after a failure', async () => {
+    weatherReplies = [refused, failure(), refused, refused, refused]
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+    await wait(40_000)
+    expect(search.current.weatherError).toBeDefined()
+
+    act(() => search.current.retryWeather())
+    await wait(130_000)
+
+    expect(search.current.weather).toBeDefined()
+  })
+
+  test('is asked for once when Retry is pressed twice before the page redraws', async () => {
+    weatherReplies = [busy]
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+    isWeatherHeld = true
+
+    act(() => {
+      search.current.retryWeather()
+      search.current.retryWeather()
+    })
+    await settle()
+
+    expect(weatherSent).toHaveLength(2)
+    expect(weatherSent[1].signal.aborted).toBe(false)
+    await answerWeather(1, madeUpWeatherReply(madeUpRoutesReply(3).routes))
+    expect(search.current.weather?.routes).toHaveLength(3)
+  })
+
+  test.each([
+    [429, "You've reached today's limit. Try again in about 3 hours."],
+    [400, 'Plan the trip again to see the weather'],
+  ])('offers no Retry after %i, and keeps the routes', async (status, message) => {
+    weatherReplies = [Response.json({ message }, { status })]
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+
+    expect(search.current).toMatchObject({
+      step: 'ready',
+      weatherError: { message, canRetry: false },
+      error: undefined,
+    })
+    expect(search.current.routes).toHaveLength(3)
+    await expectNoMoreRequests()
+  })
+
+  test('stops when Cancel is pressed during a wait', async () => {
+    weatherReplies = [waiting]
+    const { search, plan, savedReplies } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+    await wait(10_000)
+
+    act(() => search.current.cancel())
+
+    expect(search.current).toMatchObject({ step: 'idle', routes: [], weatherWait: undefined })
+    await expectNoMoreRequests()
+    expect(savedReplies()).toEqual([])
+  })
+
+  test('is aborted by Cancel, and a late reply changes nothing', async () => {
+    isWeatherHeld = true
+    const { search, plan, savedReplies } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+    expect(weatherSent[0].signal.aborted).toBe(false)
+
+    act(() => search.current.cancel())
+    expect(weatherSent[0].signal.aborted).toBe(true)
+    await answerWeather(0, waiting)
+
+    expect(search.current).toMatchObject({
+      step: 'idle',
+      weather: undefined,
+      weatherWait: undefined,
+    })
+    await expectNoMoreRequests()
+    expect(savedReplies()).toEqual([])
+  })
+
+  test('is not asked for when Cancel comes just as it is about to be', async () => {
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(2))
+    sent[1].answer(Response.json(madeUpBackupsReply(2, 3)))
+
+    act(() => search.current.cancel())
+    await settle()
+
+    expect(weatherSent).toHaveLength(0)
+  })
+
+  test('of an old search stops at a new one, and its late reply changes nothing', async () => {
+    isWeatherHeld = true
+    const { search, plan, savedReplies } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+    await answerWeather(0, waiting)
+    await wait(40_000)
+    expect(weatherSent).toHaveLength(2)
+
+    await plan() // the very same trip
+    expect(weatherSent[1].signal.aborted).toBe(true)
+    await answerWeather(1, madeUpWeatherReply(madeUpRoutesReply(3).routes))
+    expect(search.current).toMatchObject({ step: 'routes', weather: undefined })
+    await wait(60_000)
+    expect(weatherSent).toHaveLength(2)
+
+    await answer(1, madeUpRoutesReply(3))
+    expect(search.current).toMatchObject({ step: 'weather', weather: undefined })
+    expect(weatherSent).toHaveLength(3)
+    expect(savedReplies()).toHaveLength(2)
+  })
+
+  test('is not asked for when the same trip is planned again during the backups', async () => {
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(2))
+
+    await plan()
+
+    expect(search.current.step).toBe('routes')
+    expect(weatherSent).toHaveLength(0)
+  })
+
+  // A key made from everything it sends would be thousands of characters long.
+  test('is saved under the search number and its routes', async () => {
+    const { plan, savedReplies } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(1))
+    await answer(1, madeUpBackupsReply(1, 2))
+
+    expect(savedReplies()).toContain(
+      'getWeather({"routeIds":["route-1","route-2"],"searchNumber":1})',
+    )
+  })
+
+  test('of an old search that was waiting is not asked for again', async () => {
+    weatherReplies = [waiting]
+    const { plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+
+    await plan()
+
+    await expectNoMoreRequests()
+  })
+
+  test('stops for the first routes when the backups are asked for again', async () => {
+    weatherReplies = [waiting]
+    const { search, plan } = openPage()
+    await plan()
+    await answer(0, madeUpRoutesReply(2))
+    await answer(1, routesFailed, 502)
+    expect(weatherSent).toHaveLength(1)
+
+    act(() => search.current.retry())
+    await wait(60_000)
+    expect(search.current).toMatchObject({ step: 'backups', weatherWait: undefined })
+    expect(weatherSent).toHaveLength(1)
+    await answer(2, madeUpBackupsReply(2, 3))
+
+    expect(weatherSent).toHaveLength(2)
+    expect(routeIds(1)).toHaveLength(3)
+    expect(search.current.weather?.routes).toHaveLength(3)
+  })
+
+  test('is asked for once each time when several parts of the page use the search', async () => {
+    weatherReplies = [refused, refused, refused]
+    const { search, useSearch, plan } = openPage()
+    useSearch()
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+    const late = useSearch()
+    await wait(80_000)
+    expect(weatherSent).toHaveLength(3)
+
+    await wait(40_000)
+
+    expect(weatherSent).toHaveLength(4)
+    expect(search.current.weather).toBeDefined()
+    expect(late.current.weather).toBe(search.current.weather)
+  })
+
+  test('stays the same object, as does its error, until there is a new reply', async () => {
+    weatherReplies = [busy]
+    const { store, plan } = openPage()
+    const { result, rerender } = renderHook(() => useTripSearch(), {
+      wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
+    })
+    await plan()
+    await answer(0, madeUpRoutesReply(3))
+    const { weatherError } = result.current
+    expect(weatherError).toBeDefined()
+    rerender()
+    expect(result.current.weatherError).toBe(weatherError)
+
+    act(() => result.current.retryWeather())
+    await settle()
+    const { weather } = result.current
+    expect(weather).toBeDefined()
+    rerender()
+    expect(result.current.weather).toBe(weather)
+  })
 })

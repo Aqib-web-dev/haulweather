@@ -3,8 +3,6 @@ import json
 import logging
 import traceback
 from http.client import IncompleteRead
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -13,7 +11,8 @@ from django.test import SimpleTestCase, override_settings
 
 from trips.clients.tomtom import Place, TomTomError, pick_places, search_places
 from trips.services.routes import distance_miles
-from trips.tests.made_up_tomtom import ONE_MILE, MadeUpResponse, place_result, search_response
+from trips.tests.made_up_tomtom import ONE_MILE, place_result, search_response
+from trips.tests.made_up_web import LocalServer, MadeUpResponse
 
 KEY = "made-up-key-123"
 PRIVATE_SEARCH = "secretplace"
@@ -307,32 +306,6 @@ class SearchPlacesTests(SimpleTestCase):
         for body in bodies:
             with self.subTest(body=body):
                 self.assert_fails_once_without_leaking(return_value=MadeUpResponse(body))
-
-
-class LocalServer:
-    """A real server on this computer that counts requests and sends one fixed reply."""
-
-    def __init__(self, test, status, headers, body=b""):
-        requests = self.requests = []
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                requests.append(self.path)
-                self.send_response(status)
-                for name, value in headers.items():
-                    self.send_header(name, value)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, *details):
-                pass
-
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{server.server_port}"
-        Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
-        test.addCleanup(server.server_close)
-        test.addCleanup(server.shutdown)  # cleanups run last first
 
 
 @override_settings(TOMTOM_API_KEY=KEY)

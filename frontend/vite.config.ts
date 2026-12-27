@@ -12,6 +12,9 @@ export default defineConfig({
   server: {
     proxy: { '/api': 'http://127.0.0.1:8000' },
   },
+  // The browser tests use this server. Without this line it copies the proxy above, so a mistake in
+  // a test could send real requests to TomTom through a running Django.
+  preview: { proxy: {} },
   test: {
     environment: 'jsdom',
     globals: true,

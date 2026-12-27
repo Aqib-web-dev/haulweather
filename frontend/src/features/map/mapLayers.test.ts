@@ -1,13 +1,15 @@
 import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson'
 import type { LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
-import { madeUpRoutesReply } from '../../api/madeUpReplies'
+import { madeUpRoutesReply, madeUpWeatherReply } from '../../api/madeUpReplies'
 import type { LongitudeLatitude, TruckRoute } from '../../api/tripApi'
+import { LEVELS } from '../../common/levels'
 import { madeUpBackground } from './madeUpBackground'
-import { buildMapStyle, isOurSource } from './mapLayers'
+import { buildMapStyle, isOurSource, shapeColors } from './mapLayers'
 
 const { routes } = madeUpRoutesReply(3)
 const trip = { routes, selectedRouteId: 'route-2', intervalMiles: 50, spacingDegrees: 0.2 }
 const noLayers: StyleSpecification = { version: 8, sources: {}, layers: [] }
+const LEVEL_COLOR = ['coalesce', ['feature-state', 'color'], '#74787d']
 
 const OUR_ROUTES = [
   'other-routes-outline',
@@ -166,12 +168,12 @@ describe('route lines', () => {
     expect(lineLayer(id).paint?.['line-width']).toEqual(width)
   })
 
-  test('are Unknown grey with a dark outline, and leave no gap at a bend', () => {
+  test('take the colour of their level, grey until then, with a dark outline and no gap at a bend', () => {
     expect(OUR_ROUTES.map((id) => lineLayer(id).paint?.['line-color'])).toEqual([
       '#1f2933',
-      '#74787d',
+      LEVEL_COLOR,
       '#1f2933',
-      '#74787d',
+      LEVEL_COLOR,
     ])
     for (const id of OUR_ROUTES) {
       expect(lineLayer(id).layout).toEqual({ 'line-cap': 'round', 'line-join': 'round' })
@@ -216,6 +218,15 @@ describe('checkpoint circles', () => {
     },
   )
 
+  test("take the colour of their level, with the selected route's on top", () => {
+    const layer = buildMapStyle(noLayers, trip).layers.find(({ id }) => id === 'checkpoint-circles')
+
+    expect(layer).toMatchObject({
+      paint: { 'fill-color': LEVEL_COLOR },
+      layout: { 'fill-sort-key': ['case', ['==', ['get', 'route_id'], 'route-2'], 1, 0] },
+    })
+  })
+
   test('are closed shapes that look round', () => {
     const [ring] = circlesAt([[-100, 40]])[0].geometry.coordinates
 
@@ -253,4 +264,36 @@ test('numbers the first routes the same when a backup is added', () => {
     )
 
   expect(idsFor(3).slice(0, idsFor(2).length)).toEqual(idsFor(2))
+})
+
+describe('the colour of each shape', () => {
+  const weather = madeUpWeatherReply(routes)
+  const features = linePieces(buildMapStyle(noLayers, trip))
+
+  test('is its own level, found by its route and its place in the list', () => {
+    // In another order than the routes on the map.
+    const colors = shapeColors(routes, { ...weather, routes: weather.routes.toReversed() })
+
+    expect(colors).toHaveLength(features.length)
+    let id = 0
+    for (const { id: routeId } of routes) {
+      const scored = weather.routes.find((route) => route.id === routeId)!
+      for (const { level } of scored.checkpoints) {
+        expect(features[id].properties?.route_id).toBe(routeId)
+        expect(colors[id]).toBe(LEVELS[level].color)
+        id += 1
+      }
+    }
+  })
+
+  test('is Unknown grey if the reply leaves it out', () => {
+    const [first] = weather.routes
+    const some = { ...weather, routes: [{ ...first, checkpoints: first.checkpoints.slice(0, 2) }] }
+
+    const colors = shapeColors(routes, some)
+
+    expect(colors.slice(0, 2)).toEqual([LEVELS.low.color, LEVELS.moderate.color])
+    expect(new Set(colors.slice(2))).toEqual(new Set([LEVELS.unknown.color]))
+    expect(colors).toHaveLength(features.length)
+  })
 })

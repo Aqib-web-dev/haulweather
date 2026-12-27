@@ -1,28 +1,36 @@
 import Box from '@mui/material/Box'
 import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { errorMessage } from '../../common/errorMessage'
 import MessageWithRetry from '../../common/MessageWithRetry'
-import { selectRoute } from '../trip/tripSlice'
+import {
+  closeCheckpoint,
+  openCheckpoint,
+  selectRoute,
+  type CheckpointPlace,
+} from '../trip/tripSlice'
 import { useTripSearch } from '../trip/useTripSearch'
+import HeatmapLegend from '../heatmap/HeatmapLegend'
+import CheckpointCard, { CARD_BOTTOM_PX, CARD_TOP_PX } from './CheckpointCard'
 import MapErrorBoundary from './MapErrorBoundary'
-import { getMapBackground, PLAIN_COLOR, PLAIN_STYLE } from './mapBackground'
+import { PLAIN_COLOR, PLAIN_STYLE } from './mapBackground'
+import { useMapBackground } from './useMapBackground'
 
 // React keeps a failed load for good, so each Retry needs a new one.
 const loadTripMap = () => lazy(() => import('./TripMap'))
 
-const LOADING_BACKGROUND = { step: 'loading' as 'loading' | 'ready' | 'failed', style: PLAIN_STYLE }
-
 function MapOfOneSearch() {
-  const { step, routes, selectedRouteId, heatmapGrid, credit, error } = useTripSearch()
+  const { step, routes, selectedRouteId, heatmapGrid, credit, error, weather } = useTripSearch()
+  const open = useAppSelector((state) => state.trip.openCheckpoint)
   const intervalMiles = useAppSelector((state) => state.trip.trip?.interval_miles)
   const dispatch = useAppDispatch()
   const [TripMap, setTripMap] = useState(loadTripMap)
   const [hasDrawn, setHasDrawn] = useState(false)
   const [mapError, setMapError] = useState<Error>()
-  const [background, setBackground] = useState(LOADING_BACKGROUND)
+  const [cardPlace, setCardPlace] = useState({ isAtBottom: false, isAtRight: false })
+  const mapBoxRef = useRef<HTMLDivElement>(null)
 
   const trip = selectedRouteId &&
     heatmapGrid &&
@@ -32,18 +40,26 @@ function MapOfOneSearch() {
       intervalMiles,
       spacingDegrees: heatmapGrid.spacing_degrees,
     }
-  const isBackgroundNeeded = Boolean(trip) && background.step === 'loading'
+  const background = useMapBackground(Boolean(trip))
 
-  useEffect(() => {
-    if (!isBackgroundNeeded) return
-    let isWanted = true
-    void getMapBackground().then(({ style, hasFailed }) => {
-      if (isWanted) setBackground({ step: hasFailed ? 'failed' : 'ready', style })
+  const openRoute = open ? routes.find(({ id }) => id === open.routeId) : undefined
+  const openRouteWeather = weather?.routes.find(({ id }) => id === openRoute?.id)
+
+  // The card goes where the circle isn't, both up or down and left or right.
+  function openCard(checkpoint: CheckpointPlace, circle: { x: number; y: number }) {
+    const { clientWidth, clientHeight } = mapBoxRef.current!
+    setCardPlace({
+      isAtBottom: circle.y < (CARD_TOP_PX + clientHeight - CARD_BOTTOM_PX) / 2,
+      isAtRight: circle.x < clientWidth / 2,
     })
-    return () => {
-      isWanted = false
-    }
-  }, [isBackgroundNeeded])
+    dispatch(openCheckpoint(checkpoint))
+  }
+
+  function closeCard() {
+    dispatch(closeCheckpoint())
+    // The button goes away, and the keyboard's place with it.
+    mapBoxRef.current?.querySelector('canvas')?.focus({ preventScroll: true })
+  }
 
   function retryMap() {
     setTripMap(loadTripMap())
@@ -78,7 +94,9 @@ function MapOfOneSearch() {
       {trip && !mapError && (
         // On a phone, low enough for a thumb to scroll the page above or below it.
         <Box
+          ref={mapBoxRef}
           sx={{
+            position: 'relative',
             height: { xs: 'clamp(240px, 50vh, 420px)', md: 'auto' },
             flex: { md: 1 },
             minHeight: 0,
@@ -89,20 +107,34 @@ function MapOfOneSearch() {
             <Suspense>
               <TripMap
                 {...trip}
+                weather={weather}
                 // MapLibre reports a mistake in its first style too late to replace it.
                 background={hasDrawn ? background.style : PLAIN_STYLE}
                 onDrawn={() => setHasDrawn(true)}
                 onSelectRoute={(routeId) => dispatch(selectRoute(routeId))}
-                onBackgroundRefused={() => setBackground({ step: 'failed', style: PLAIN_STYLE })}
-                onBackgroundError={() =>
-                  setBackground((latest) =>
-                    latest.step === 'ready' ? { ...latest, step: 'failed' } : latest,
-                  )
-                }
+                onOpenCheckpoint={openCard}
+                onCloseCheckpoint={() => dispatch(closeCheckpoint())}
+                onBackgroundRefused={background.refuse}
+                onBackgroundError={background.reportError}
                 onMapError={setMapError}
               />
             </Suspense>
           </MapErrorBoundary>
+          <CheckpointCard
+            route={openRoute}
+            checkpoint={open ? openRoute?.checkpoints[open.index] : undefined}
+            weather={open ? openRouteWeather?.checkpoints[open.index] : undefined}
+            isCheckingWeather={step !== 'ready'}
+            {...cardPlace}
+            onClose={closeCard}
+          />
+        </Box>
+      )}
+      {trip && !mapError && (
+        // Its place is kept from the start, so the page doesn't jump, or the map shrink in the
+        // middle of a drag, when the weather arrives.
+        <Box sx={{ visibility: weather ? 'visible' : 'hidden' }}>
+          <HeatmapLegend />
         </Box>
       )}
       {trip && mapError && (
@@ -116,11 +148,7 @@ function MapOfOneSearch() {
         />
       )}
       {trip && !mapError && background.step === 'failed' && (
-        <MessageWithRetry
-          message="Map background failed"
-          // The plain one first, as MapLibre doesn't ask again for tiles it already has a list of.
-          onRetry={() => setBackground(LOADING_BACKGROUND)}
-        />
+        <MessageWithRetry message="Map background failed" onRetry={background.retry} />
       )}
       {credit && (
         <Typography variant="body2" color="textSecondary">

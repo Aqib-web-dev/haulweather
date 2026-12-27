@@ -214,7 +214,8 @@ Ruled-out routes are still listed, after the others, fewest No Travel miles firs
   and arrival time, like "Severe: 40 mph gusts with a 45,000 lb load" and "Mon 5:10 PM CST,
   8 h after departure".
   - A tap within 22 px opens the nearest checkpoint, so it works with a thumb on long trips.
-    If two are equally near, the selected route's one opens.
+    If two are equally near, the selected route's one opens. A difference of up to 1 px counts
+    as equally near, because a finger can't tell those apart.
   - If the checkpoint is on another route, that route is selected too.
   - Before the weather is ready it shows the arrival time and "Checking weather".
   - It closes with its own button, a tap elsewhere, choosing another route or a new search.

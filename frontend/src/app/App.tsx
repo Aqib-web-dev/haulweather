@@ -12,7 +12,7 @@ import { theme } from './theme'
 
 export default function App() {
   const search = useTripSearch()
-  const isPlanning = search.step === 'routes' || search.step === 'backups'
+  const isPlanning = search.step !== 'idle' && search.step !== 'ready'
 
   return (
     <ThemeProvider theme={theme}>

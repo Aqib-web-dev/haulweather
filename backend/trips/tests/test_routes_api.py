@@ -17,11 +17,10 @@ from trips.serializers import LineField
 from trips.tests.clear_caches import ClearCachesMixin
 from trips.tests.made_up_tomtom import (
     json_error,
-    json_response,
-    refusal,
     route_result,
     routes_response,
 )
+from trips.tests.made_up_web import json_response, refusal
 from trips.views import handle_error
 
 KEY = "made-up-key-123"

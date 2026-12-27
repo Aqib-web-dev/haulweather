@@ -1,10 +1,8 @@
 """Made-up TomTom replies for the tests. Every value is invented, none is recorded."""
 
-import gzip
 import json
-from email.message import Message
-from io import BytesIO
-from urllib.error import HTTPError
+
+from trips.tests.made_up_web import json_response
 
 # Degrees of latitude in one mile, near enough to place made-up results.
 ONE_MILE = 1 / 69.09
@@ -29,32 +27,6 @@ def place_result(
         "address": address,
         "position": {"lat": latitude, "lon": longitude},
     }
-
-
-class MadeUpResponse:
-    """Stands in for what `urlopen` returns."""
-
-    def __init__(self, body, encoding=None):
-        self.body = body
-        self.headers = Message()
-        if encoding:
-            self.headers["Content-Encoding"] = encoding
-
-    def read(self):
-        return self.body
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *details):
-        return False
-
-
-def json_response(reply, zipped=False):
-    body = json.dumps(reply).encode()
-    if zipped:
-        return MadeUpResponse(gzip.compress(body), "gzip")
-    return MadeUpResponse(body)
 
 
 def search_response(results, zipped=False):
@@ -134,11 +106,3 @@ def json_error(code):
 def xml_error(code):
     detail = f"<detailedError><code>{code}</code><message>No</message></detailedError>"
     return f'<errorResponse errorCode="403">{detail}</errorResponse>'.encode()
-
-
-def refusal(request, body, status=400, encoding=None):
-    """The error `urlopen` raises. Like the real one, it holds the address and so the key."""
-    headers = Message()
-    if encoding:
-        headers["Content-Encoding"] = encoding
-    return HTTPError(request.full_url, status, f"No: {request.full_url}", headers, BytesIO(body))

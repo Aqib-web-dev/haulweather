@@ -645,7 +645,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - **The rule:** multiply each Mac time by X. If routes, weather and heatmap together pass 10 seconds, make the code faster without changing any result. **If they still pass 10 seconds, stop and ask.**
 - **For the report:** the Mac times, X and the Render estimates. Call them estimates. Task 9.1 still does the real timing on Render.
 
-- [ ] Write the script, time the routes at 25 and 10 miles, work out X, and save the numbers in section 6.
+- [x] Write the script, time the routes at 25 and 10 miles, work out X, and save the numbers in section 6.
 
 ### Task 4.1: Risk levels
 
@@ -657,7 +657,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - Numbers must never seem to disagree with the level. Gusts have one decimal, with ".0" dropped. Rain and snow have 2 decimals, or 3 when needed, like "0.499 in/hr".
 - `Forecast.readings_at(moment) -> Readings`: the first hour at or after the moment. Past the end gives all `None`. Rain is rain plus showers, rounded to 3 decimals, and missing if either is.
 
-- [ ] Tests first, one line per case:
+- [x] Tests first, one line per case:
 
 | Reading | Cases and levels |
 |---|---|
@@ -676,7 +676,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 | Checkpoint in another time zone | Uses the UTC hour of its arrival |
 | Past the last hour | All missing |
 
-- [ ] Reason tests first, one each. Readings not listed are Low:
+- [x] Reason tests first, one each. Readings not listed are Low:
 
 | Readings and load | Reason |
 |---|---|
@@ -697,7 +697,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 | Wind missing, snow 2.5 | "Unknown: no wind forecast" |
 | Wind missing, rain 1.2 | "No Travel: 1.20 in/hr rain" |
 
-- [ ] Run BE-TEST `trips.tests.test_risk`, see it fail, write the code, see it pass.
+- [x] Run BE-TEST `trips.tests.test_risk`, see it fail, write the code, see it pass.
 
 ### Task 4.2a: Asking Open-Meteo
 
@@ -710,14 +710,14 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - **Refusals:** Open-Meteo sends 429 with a JSON `reason`. Raise `LimitError` with `period` `"hour"` for "Hourly", `"day"` for "Daily" and `"minute"` for any other reason. Don't try again. A 429 without that JSON is the Worker's own limit, so it is a failure.
 - The secret header `X-Worker-Secret` is sent unless the host of `WEATHER_URL` is `api.open-meteo.com`. No fallback between the two.
 
-- [ ] Tests first, with a fake `urlopen`, and the limit set to 0.2 seconds where time matters:
+- [x] Tests first, with a fake `urlopen`, and the limit set to 0.2 seconds where time matters:
   - The request has the settings above, and `forecast_days` is always 16. One place and several places are both read correctly.
   - A gap in a reply gives a missing reading, not a failure.
   - A service that never answers, and one that sends a byte now and then, are each stopped at the limit, tried exactly once more, and then raise `OpenMeteoError`. The whole call ends in under 0.6 seconds.
   - A timeout followed by a good reply gives the forecasts.
   - Each other failure is tried twice, and `count_try` is called twice. Each refusal is tried once and has the right `period`.
   - `WEATHER_URL` switches address. The secret goes only to the Worker, and the TomTom key is in neither. When the Worker fails, no request goes to Open-Meteo.
-- [ ] Run BE-TEST `trips.tests.test_open_meteo_requests`, see it fail, write the code, see it pass.
+- [x] Run BE-TEST `trips.tests.test_open_meteo_requests`, see it fail, write the code, see it pass.
 
 ### Task 4.2b: Saving forecasts and staying within the limits
 
@@ -729,7 +729,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - **Our own count:** 600 places a minute, 5,000 an hour, 10,000 a day, counting every try. A full minute means `Waiting`, not refused, and a smaller batch is sent if some room is left. A full hour or day means `Busy` with the time left.
 - **From Task 4.2a:** `OpenMeteoError` gives `Busy` with no time. `LimitError` for a minute gives `Waiting(60, refused)`. For an hour or a day it gives `Busy`.
 
-- [ ] Tests first, with a fake `urlopen` and clock. Reset our own count before each test, as well as the caches:
+- [x] Tests first, with a fake `urlopen` and clock. Reset our own count before each test, as well as the caches:
   - 1,151 forecasts are saved and all read back. They are still there after 2 hours. Another departure day sends nothing.
   - 704 places: 6 batches of 100, then `Waiting`. After the wait, only the other 104 are fetched.
   - Two threads asking for the same places send each batch once and never overlap.
@@ -737,7 +737,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
   - The lock is free after a success, a failure, a timeout and a refusal.
   - Each refusal gives the right reply. A failed batch that was tried twice counts twice.
   - After a failure, Retry asks only for the missing places.
-- [ ] Run BE-TEST `trips.tests.test_open_meteo_requests trips.tests.test_open_meteo_limits`, see the new tests fail, write the code, see them pass.
+- [x] Run BE-TEST `trips.tests.test_open_meteo_requests trips.tests.test_open_meteo_limits`, see the new tests fail, write the code, see them pass.
 
 ### Task 4.3: Weather address
 
@@ -749,9 +749,9 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - Log one line: seconds waiting for Open-Meteo and seconds of our own calculations. Nothing about the trip.
 - `runs_past_forecast_note`: "The forecast doesn't reach the end of this trip. Try leaving earlier." Only when an arrival is past the last hour, not for a gap.
 
-- [ ] Tests first: a changing forecast gives each checkpoint the level for its arrival, not for departure. The load changes the level (40 mph at 40,000 and 45,000 lb). `Waiting` and `Busy` replies have no levels at all. Texts read "40.2 mph gusts", "18 mph wind", "0.10 in/hr" and "Missing". The note shows only when it should. 200 a day are allowed. The log line has two times and no place.
-- [ ] Run BE-TEST `trips`, see the new tests fail, write the code, see them pass.
-- [ ] Time the weather as in Task 4.0, at 25 and 10 miles, and follow its rule.
+- [x] Tests first: a changing forecast gives each checkpoint the level for its arrival, not for departure. The load changes the level (40 mph at 40,000 and 45,000 lb). `Waiting` and `Busy` replies have no levels at all. Texts read "40.2 mph gusts", "18 mph wind", "0.10 in/hr" and "Missing". The note shows only when it should. 200 a day are allowed. The log line has two times and no place.
+- [x] Run BE-TEST `trips`, see the new tests fail, write the code, see them pass.
+- [x] Time the weather as in Task 4.0, at 25 and 10 miles, and follow its rule.
 
 ### Task 4.4: Weather on the page
 
@@ -761,8 +761,8 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - **Loading:** step "Checking the weather", and "Getting the rest of the weather in 40 seconds" counting down.
 - **Error:** the busy message with Retry. The routes stay. This needs its own retry, because `retry()` in `useTripSearch` would also ask TomTom again for backups that failed.
 
-- [ ] Tests first: it starts straight away with no backups, and otherwise only after they finish or fail. It waits the time the server sent. It stops when done, busy, failed or cancelled. Three refusals then done works. Four gives busy. Five planned waits then done works. Retry after busy repeats only the weather. No levels show while waiting.
-- [ ] Run FE-TEST on both files, see them fail, write the code, see them pass.
+- [x] Tests first: it starts straight away with no backups, and otherwise only after they finish or fail. It waits the time the server sent. It stops when done, busy, failed or cancelled. Three refusals then done works. Four gives busy. Five planned waits then done works. Retry after busy repeats only the weather. No levels show while waiting.
+- [x] Run FE-TEST on both files, see them fail, write the code, see them pass.
 
 ### Task 4.5: Colours, details and the card
 
@@ -775,9 +775,9 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - **Old colours:** MapLibre keeps `setFeatureState` colours when a new trip's routes arrive. Task 2.7b makes a new map for each search, which should already prevent it. Test it, and use `removeFeatureState` if that ever changes. Adding backup routes must keep the colours.
 - **Lost colours:** MapLibre drops these colours when a refused background is replaced and when the graphics come back. Apply the current ones on every `style.load`, and when the levels change once the style is loaded. Test it after both.
 
-- [ ] Tests first: 22 px opens and 23 px doesn't. A tie picks the selected route. Another route's checkpoint selects that route too. The card's words equal the list's. It closes with its button, a tap elsewhere, another route and a new search. It makes no requests. Every level shows its word and colour.
-- [ ] Browser test: tap a checkpoint at 375 px, and take a screenshot with the card open and nothing covered.
-- [ ] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
+- [x] Tests first: 22 px opens and 23 px doesn't. A tie picks the selected route. Another route's checkpoint selects that route too. The card's words equal the list's. It closes with its button, a tap elsewhere, another route and a new search. It makes no requests. Every level shows its word and colour.
+- [x] Browser test: tap a checkpoint at 375 px, and take a screenshot with the card open and nothing covered.
+- [x] Run FE-TEST and `npm run e2e`, see them fail, write the code, see them pass.
 
 ### How to check it (in Browser testing)
 
@@ -789,7 +789,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 6. Lose the connection after the routes appear (faked). The routes should stay, with a message and Retry.
 7. Plan the same trip with 20,000 lb. Some levels may drop. Look for a gust between 35 and 54 mph to see it.
 
-- [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Score the weather at each checkpoint`.
+- [x] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Score the weather at each checkpoint`.
 
 ---
 
@@ -1186,4 +1186,22 @@ Add what was found, and the command that makes it again. Clear it after each sto
 
 The notes from Run 1 were cleared after Stop 1. They are in this file at commit `f3c48de`. What later tasks still need was moved into those tasks.
 
+- **Real requests sent by mistake, 26 December 2026.** While checking Task 4.2a, a reviewer changed the address on a scratch copy and ran the tests. Up to 18 requests probably reached Open-Meteo directly from this Mac. They held only Denver, Cheyenne and a made-up secret. The project's own tests send nothing outside. Every later check runs with outside connections blocked.
+- **Real place searches sent by mistake, 26 December 2026.** While measuring the checkpoint card in Task 4.5, a helper's throwaway script removed the browser tests' block on real requests. The test server passed them to the owner's running Django. Up to 48 place searches for "dall" and "chic" probably reached TomTom, out of 2,500 a month. They also count towards that Django's 100 place searches a day for this Mac. No routes, weather or map requests got out. The test server now passes nothing on (`preview` in `frontend/vite.config.ts`).
+- **If Open-Meteo is down while 8 visitors search at once**, all 8 of the server's threads can wait for up to 50 seconds, and the health check can't answer. From Render's docs, not tested: it stops sending visitors after 15 seconds and restarts the app after 60. The 50-second limit from Task 4.2b avoids the restart, not the pause. See open question 2.
 - **Not tried yet:** an iPhone, and whether the map stays still when a phone's address bar hides.
+- **Timing our own calculations (Task 4.0).** To see it, from the `backend` folder: `uv run --no-project --python .venv/bin/python --env-file ../.env.example python -m trips.tests.time_big_trip`. The Render numbers are estimates: the Mac time multiplied by X. **X is about 13.8** (5.6 s on Render, 0.405 s on the Mac), the same in 3 runs. So the weather and the heatmap together must take under about 0.32 s on the Mac.
+
+  | After | Checkpoints | Routes, Mac | Routes, Render estimate |
+  |---|---|---|---|
+  | Task 4.0 | 25 miles, 345 of them | 0.405 s | 5.6 s (measured) |
+  | Task 4.0 | 10 miles, 857 of them | 0.368 s | 5.1 s |
+
+  With the weather, from the same command (3 runs, the last one shown, X about 13.7):
+
+  | After | Checkpoints | Routes, Mac | Weather, Mac | Both, Mac | Both, Render estimate |
+  |---|---|---|---|---|---|
+  | Task 4.3 | 25 miles, 345 of them | 0.410 s | 0.098 s | 0.508 s | 6.9 s |
+  | Task 4.3 | 10 miles, 857 of them | 0.364 s | 0.259 s | 0.622 s | 8.5 s |
+
+  About 80 to 85% of the weather's time is reading Open-Meteo's replies, about 0.024 s for each 100 places. This leaves the heatmap about 0.22 s on the Mac at 25 miles, and about 0.11 s at 10 miles. This trip's heatmap has 610 places, so reading their replies alone would take about 0.15 s. Expect the 10-second rule to matter at Task 6.1.

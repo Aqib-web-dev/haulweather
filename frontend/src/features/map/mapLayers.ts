@@ -1,12 +1,14 @@
 import type { Feature, Geometry, Polygon } from 'geojson'
 import type {
+  DataDrivenPropertyValueSpecification,
+  ExpressionSpecification,
   FilterSpecification,
   GeoJSONSourceSpecification,
   LayerSpecification,
   LineLayerSpecification,
   StyleSpecification,
 } from 'maplibre-gl'
-import type { Checkpoint, TruckRoute } from '../../api/tripApi'
+import type { Checkpoint, TruckRoute, Weather } from '../../api/tripApi'
 import { LEVELS, ROUTE_OUTLINE_COLOR } from '../../common/levels'
 
 // Only the types come from MapLibre, so nothing here loads the map code.
@@ -28,6 +30,13 @@ export type TripOnMap = {
   spacingDegrees: number
 }
 
+// Each shape's own colour once TripMap has set it, and grey until then.
+const LEVEL_COLOR: ExpressionSpecification = [
+  'coalesce',
+  ['feature-state', 'color'],
+  LEVELS.unknown.color,
+]
+
 // The id is the checkpoint's place among those of every route, in order. Its line piece and its
 // circle share it. A place on the map can't be used, because two checkpoints can be at the same one.
 function checkpointFeatures(
@@ -43,6 +52,14 @@ function checkpointFeatures(
       geometry: drawShape(checkpoint),
     }))
   return { type: 'geojson', data: { type: 'FeatureCollection', features } }
+}
+
+// The colour of each of those shapes, by its id.
+export function shapeColors(routes: TruckRoute[], weather: Weather): string[] {
+  return routes.flatMap(({ id, checkpoints }) => {
+    const scored = weather.routes.find((route) => route.id === id)?.checkpoints
+    return checkpoints.map((_checkpoint, index) => LEVELS[scored?.[index]?.level ?? 'unknown'].color)
+  })
 }
 
 // Round on the ground, so it is drawn as a shape. MapLibre's own circles are sized in pixels.
@@ -68,7 +85,7 @@ function circle(
 function routeLine(
   id: string,
   filter: FilterSpecification,
-  color: string,
+  color: DataDrivenPropertyValueSpecification<string>,
   [zoomedOut, zoomedIn]: LineWidths,
 ): LineLayerSpecification {
   return {
@@ -89,12 +106,11 @@ function routeLine(
 function routeLayers(selectedRouteId: string): LayerSpecification[] {
   const isSelected: FilterSpecification = ['==', ['get', 'route_id'], selectedRouteId]
   const isOther: FilterSpecification = ['!', isSelected]
-  const grey = LEVELS.unknown.color
   return [
     routeLine('other-routes-outline', isOther, ROUTE_OUTLINE_COLOR, OTHERS.withOutline),
-    routeLine('other-routes', isOther, grey, OTHERS.line),
+    routeLine('other-routes', isOther, LEVEL_COLOR, OTHERS.line),
     routeLine('selected-route-outline', isSelected, ROUTE_OUTLINE_COLOR, SELECTED.withOutline),
-    routeLine('selected-route', isSelected, grey, SELECTED.line),
+    routeLine('selected-route', isSelected, LEVEL_COLOR, SELECTED.line),
   ]
 }
 
@@ -136,7 +152,9 @@ export function buildMapStyle(background: StyleSpecification, trip: TripOnMap): 
         id: 'checkpoint-circles',
         type: 'fill',
         source: 'checkpoint-circles',
-        paint: { 'fill-color': LEVELS.unknown.color },
+        // The selected route's on top, so the circle that shows is the one a tap opens.
+        layout: { 'fill-sort-key': ['case', ['==', ['get', 'route_id'], selectedRouteId], 1, 0] },
+        paint: { 'fill-color': LEVEL_COLOR },
       },
       ...shapes.slice(roadsStart),
       ...routeLayers(selectedRouteId),
