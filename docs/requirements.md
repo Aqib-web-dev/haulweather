@@ -81,7 +81,7 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Deliverables
 
-- [ ] **DEL-1** GitHub repository.
+- [x] **DEL-1** GitHub repository.
   - Proof: the link opens in a logged-out browser.
 - [x] **DEL-2** Hosted application.
   - Proof: a full trip planned on the live link, from a phone and a laptop. (Q31)
@@ -107,7 +107,7 @@ Tick an item only after its proof has been run and the result shown.
   - Proof: screenshots at 375 px and 1280 px with nothing cut off.
 - [x] **PROJ-2** Unit tests for all logic, written first.
   - Proof: full test run output.
-- [ ] **PROJ-3** No secrets in the repository.
+- [x] **PROJ-3** No secrets in the repository.
   - Proof: search of the full git history before publishing.
 - [x] **PROJ-4** Every wait and every failure gives the user clear feedback: what is happening, what went wrong and what to do next. (Q27)
   - Proof: component test of each loading, empty, partial and error state, plus phone screenshots with slow and failing services.

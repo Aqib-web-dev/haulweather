@@ -1120,10 +1120,10 @@ A Chrome window may not go as narrow as 375 px, so Playwright covers it, with ma
 
 ### Task 9.3: Clean public copy
 
-- [ ] Make a `publish` branch from `main`, following the agreed publishing steps, which are kept outside the repository. Then `git diff main publish` should show nothing.
-- [ ] Search the full history of `publish` for secrets, `.env`, the assignment files, the Worker and test app addresses, and the owner's own email. Show the result.
-- [ ] After a yes, create a new public repository and push only that branch, as `main`. Never make the private one public.
-- [ ] **How to check it:** open the link in a private browser window. You should see the README and the code, and no assignment file.
+- [x] Make a `publish` branch from `main`, following the agreed publishing steps, which are kept outside the repository. Then `git diff main publish` should show nothing.
+- [x] Search the full history of `publish` for secrets, `.env`, the assignment files, the Worker and test app addresses, and the owner's own email. Show the result.
+- [x] After a yes, create a new public repository and push only that branch, as `main`. Never make the private one public.
+- [x] **How to check it:** open the link in a private browser window. You should see the README and the code, and no assignment file.
 
 ### Task 9.4: Loom (the owner records it)
 
