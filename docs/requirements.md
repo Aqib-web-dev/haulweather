@@ -6,7 +6,7 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Inputs
 
-- [ ] **IN-1** The user enters an origin and a destination. (Q19, Q28)
+- [x] **IN-1** The user enters an origin and a destination. (Q19, Q28)
   - Proof: form test, plus a real trip planned in the running app.
   - Proof: unit tests on made-up TomTom replies that whole states, counties and countries are left out, that every lower 48 state code and DC is allowed, and that Alaska, Hawaii, Puerto Rico and a missing state code are not.
   - Proof: unit tests that a reply whose first results are not allowed or repeated still gives 5 matches when enough good ones follow, that two results with the same text show once when close together and both with their county when far apart, and that the search goes to TomTom with business names off, US only and 20 results. A page test that a failed search is sent once and only sent again when the driver retries or types.
@@ -18,7 +18,7 @@ Tick an item only after its proof has been run and the result shown.
 
 ## Routes
 
-- [ ] **RT-1** Generate 3 route options using a routing API. (Q8, Q19, Q25, Q27)
+- [x] **RT-1** Generate 3 route options using a routing API. (Q8, Q19, Q25, Q27)
   - Proof: unit tests on made-up TomTom replies that copy its format and the awkward parts we saw (long gaps between times, a route with miles in Canada, and fewer than 3 routes), including that a route with miles in Canada or Mexico is dropped, that a backup route through Canada is dropped too, that every request avoids borders and sends the one departure time chosen when the search starts, that this is now if the driver's time has passed, and that the backup circle has the right centre and radius, plus 3 routes shown for a real trip.
   - Proof: unit tests that the routes reply says whether backups are needed and gives the departure time it used, that the backups request sends TomTom that same time even if it has now passed, and that the backups reply has the full new list of heatmap points, including when a new route moves the grid from 0.2 to 0.4 degrees.
 
@@ -261,10 +261,10 @@ requirements. Ask before adding any other extras.
   - **Money:** Render asked for a card to verify the account, even on Free. With a card saved, going over 5 GB of outgoing traffic ($0.15 per GB) or 500 build minutes a month [can be charged](https://render.com/docs/outbound-bandwidth) instead of stopping. The build spend limit is $0, and Render accepts that: the workspace settings show "$0 monthly spend limit". Render's docs show no spend limit for traffic, only a warning email. The 750 hours a month still just stop the service, and all free services share them.
   - **Small replies:** compress every reply and let browsers keep the page's code files for good, because their names change when their contents do.
   - **Python and Node versions:** both pinned, so Render can't change them later (Q34).
-  - **TomTom from Render:** only tested from a Mac so far. As soon as place search and routes work, deploy and check one place search and Los Angeles–New York there, with our real route calculations timed. The key goes only in Render's environment variables. If either fails, or our calculations take over 10 seconds, stop and ask.
+  - **TomTom from Render:** it works. Place search and Los Angeles–New York were checked on Render on 26 December 2026 with the real app (results below). The key goes only in Render's environment variables.
   - **Worker secret:** don't change it, or delete the test app or test repository, until the final deploy.
   - **Worker code:** `worker.js`, `wrangler.toml` and its tests are in `worker/`. Never add `.dev.vars`.
-  - **Slow calculations:** the stand-in took about 6 seconds on Render, under our limit of 10. Time the real route code in the early check above, and the weather and heatmap code at the full deploy.
+  - **Slow calculations:** the stand-in took about 6 seconds on Render, under our limit of 10. The real route code took 5.6 seconds there. The weather and heatmap add to it, so estimate all three on the Mac during the build, with a made-up trip, and time them on Render at the full deploy.
   - Why: it is free. Open-Meteo's [terms](https://open-meteo.com/en/terms) say apps on Render may be limited early, and suggest Workers because "we apply limits per Cloudflare user". Fly.io was turned down because it costs money.
   - Risk: Render [may suspend](https://render.com/docs/free) a free service that sends an unusually high amount of traffic to outside services.
   - Tested on Render's free plan with a throwaway app and made-up routes, so it doesn't prove any requirement:
@@ -283,6 +283,20 @@ requirements. Ask before adding any other extras.
     | Visitor limits with `NUM_PROXIES` at 3 | A limit of 5 blocked the 6th visit, and 3 faked headers were still blocked |
     | Two visitors | A phone on mobile data was allowed while the laptop was blocked |
 
+  - Tested on Render's free plan with the real app, before the weather was built, on 26 December 2026:
+
+    | Check | Result |
+    |---|---|
+    | Build | Finished the first time, in about a minute |
+    | Place search | Worked |
+    | Los Angeles–New York, 40,000 lb, 25 miles | 3 routes. 6.0 s waiting for TomTom, 5.6 s calculating |
+    | Denver–Salt Lake City, same settings | 3 routes, after asking for backups. 1.4 s waiting and 0.7 s calculating, then 0.6 s and 0.7 s for the backups |
+    | Application log | Only the two times for each search. No line for each request |
+    | Visitor limit, 100 place searches | The 101st was refused, and a faked header was still refused |
+    | Two visitors | A phone on mobile data could search while the laptop was blocked, before and after |
+    | Restart | Cleared the block |
+    | Highest memory | Not known. The Free plan doesn't show it. On a Mac, about 6 coast-to-coast searches at the same moment would pass Render's 512 MB and could restart the app |
+
 - **Q32** The recommended route has a small "Recommended" tag on the map, where that route is furthest from the others. It stays there when the driver selects another route. There is no tag when no route is recommended. Separately, the selected route is drawn on top at full width, and the others are thinner.
   - Why: "recommended" and "selected" are different things, and the driver can select any route. On long trips the lines are only 1.2 px wide, so width alone is too hard to see. Another outline colour would be one more to learn, and fading the other routes would mix their risk colours with the heatmap.
 - **Q33** The app is called haulweather. That is also its name on Render.
@@ -294,7 +308,7 @@ requirements. Ask before adding any other extras.
   - Tested in a throwaway folder on Node 26.15.1: the page built, a page test passed with jsdom, and the Worker's four tests passed. Playwright installed and started, but no browser test was run.
   - Ruff 0.17.8 was tried in a throwaway folder. It caught badly named functions and variables only with its naming rules (`N`) turned on.
   - ESLint 10.17.0 failed on TypeScript by itself, so it needs `typescript-eslint`, which doesn't support TypeScript 7. With `typescript-eslint` 8.77.0 and TypeScript 6.0.3 it worked, and the small test page still built and passed its test.
-  - Not confirmed yet: Render's docs don't say whether a Python service follows the pinned Node version. The early Render check settles it. Its build log must show 26.15.1 without "(default)", which is how Render [marks a version nobody pinned](https://render.com/tutorials/when-deploys-go-wrong/build-failures). If it says "(default)", set `NODE_VERSION` on Render. If that is ignored too, stop and ask.
+  - **Render follows `.nvmrc`** for a Python service, though its docs don't say so. On 26 December 2026 the build log showed Node 26.15.1 and Python 3.14.10, so `NODE_VERSION` isn't needed.
 - **Q35** The map itself shows checkpoint details and a short route summary. The full lists stay below it.
   - **Checkpoint:** tapping one opens a small card on the map with its level, cause and ETA, in the same words as the list. A tap within 22 px opens the nearest checkpoint, because the circles can be tiny on long trips. If it is on another route, that route is selected too.
   - **Route summary:** the selected route's total time, miles and average risk stay visible on the map.
@@ -323,8 +337,12 @@ requirements. Ask before adding any other extras.
 - Denver to Salt Lake City
 - Los Angeles to New York. Its two times were not noted.
 
-No other Stop 1 check was run. They are listed under Browser testing in the build plan. The
-Render check is still to come.
+No other Stop 1 check was run on the Mac. They are listed under Browser testing in the build plan.
+
+**On Render.** The results are in Q31 and Q34. The owner also tried the live app on a Pixel 6a,
+and all of these worked: the empty Departure box and its date picker, one finger scrolling the
+page, two fingers moving the map, tapping a route to select it, and turning the phone sideways.
+No iPhone has been tried.
 
 **The owner's answers** to the 11 open questions:
 

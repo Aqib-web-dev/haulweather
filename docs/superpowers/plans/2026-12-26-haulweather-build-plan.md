@@ -597,16 +597,16 @@ The made-up replies copy the awkward parts: long gaps between times, a route thr
 
 - [x] Search every commit for `.env`, `docs/assignment`, keys, `workers.dev` and `onrender.com` addresses, and the owner's own email. Save the result for the report. The `your-worker.your-name` placeholder is fine. **If it finds anything private, don't push.** Bring it to Stop 1.
 - [x] If it finds nothing, create a **private** repository under the owner's GitHub account with `gh repo create` and push `main`. The advance yes covers both. Confirm that it says private.
-- [ ] **Stop 1.** Give the owner the report, then "How to check it" from Features 0, 1 and 2, then Task 3.3.
+- [x] **Stop 1.** Give the owner the report, then "How to check it" from Features 0, 1 and 2, then Task 3.3.
 
 ### Task 3.3: Deploy and check (the owner does this)
 
 Follow steps 1 to 5 of [architecture.md](../../architecture.md) section 7. Never paste a secret or the live address in chat.
 
-- [ ] On Render: a Web Service with the language Python 3, build command `./build.sh`, the start command above, health check path `/api/health`, Free plan, automatic deploys off, spend limit still $0. Add the settings before you create it, because that starts the first deploy. Leave out `WEATHER_URL` and `WORKER_SECRET`. The app must start without them.
-- [ ] The build log shows Python 3.14.10 and Node 26.15.1. If the build stops with "Stopped: this is Node …", or Node says "(default)", add `NODE_VERSION`. If that is ignored too, stop.
-- [ ] **How to check it:** on the live link, search for one place, then plan Los Angeles to New York. You should see the same results as on your Mac. Then open Render's log. It must have no line for each request, such as `"GET /api/places?text=…" 200`. If you see such lines, stop and say so, but don't share the lines. A stray `Invalid request from` line is only a bot. Otherwise share only the two times. Also share the highest memory on Render's Metrics page, if the Free plan shows it.
-- [ ] Visitor limit, last because it blocks your laptop for the day. Blank searches never reach TomTom, so this costs nothing. Set `APP` to the live address yourself:
+- [x] On Render: a Web Service with the language Python 3, build command `./build.sh`, the start command above, health check path `/api/health`, Free plan, automatic deploys off, spend limit still $0. Add the settings before you create it, because that starts the first deploy. Leave out `WEATHER_URL` and `WORKER_SECRET`. The app must start without them.
+- [x] The build log shows Python 3.14.10 and Node 26.15.1. If the build stops with "Stopped: this is Node …", or Node says "(default)", add `NODE_VERSION`. If that is ignored too, stop.
+- [x] **How to check it:** on the live link, search for one place, then plan Los Angeles to New York. You should see the same results as on your Mac. Then open Render's log. It must have no line for each request, such as `"GET /api/places?text=…" 200`. If you see such lines, stop and say so, but don't share the lines. A stray `Invalid request from` line is only a bot. Otherwise share only the two times. Also share the highest memory on Render's Metrics page, if the Free plan shows it.
+- [x] Visitor limit, last because it blocks your laptop for the day. Blank searches never reach TomTom, so this costs nothing. Set `APP` to the live address yourself:
 
 ```bash
 for i in $(seq 1 101); do curl -s -o /dev/null -w '%{http_code}\n' "$APP/api/places?text="; done | sort | uniq -c
@@ -615,9 +615,10 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 9.9.9.9' "$APP/api
 
 Expected on a day with no earlier searches: 100 × `400` and 1 × `429`, then `429` for the faked header. Earlier searches mean fewer `400`s. On a phone with Wi-Fi off, place search should still work. Restart the service on Render to clear the counts.
 
-- [ ] **Stop and ask if** either TomTom request fails, or our own calculations take over 10 seconds.
-- [ ] Record the Node result in Q34, and the TomTom result and times in Q31. Tick IN-1 and RT-1 if the owner's real trips proved them.
-- [ ] **Finish:** after the owner's yes to carry on, run the full check. When it passes, squash into one commit on `main`: `Record the hosting checks`. Then start Feature 4.
+- [x] **Stop and ask if** either TomTom request fails, or our own calculations take over 10 seconds.
+- [x] **Result, 26 December 2026: passed.** The numbers are in Q31 and Q34. The Free plan doesn't show memory.
+- [x] Record the Node result in Q34, and the TomTom result and times in Q31. Tick IN-1 and RT-1 if the owner's real trips proved them.
+- [x] **Finish:** after the owner's yes to carry on, run the full check. When it passes, squash into one commit on `main`: `Record the hosting checks`. Then start Feature 4.
 
 ### Task 3.4: Second weather test (done)
 
@@ -630,6 +631,21 @@ Keep the test app, the test repository and the Worker secret as they are until T
 ## Feature 4: Weather and risk
 
 **Requirements:** WX-3, RISK-1 to RISK-6, MAP-2, and the API part of IN-3. Also part of MAP-1, DEL-2, PROJ-1 and PROJ-4.
+
+### Task 4.0: Time our own calculations
+
+**The owner's condition for Run 2, 26 December 2026.** Routes already use 5.6 of the 10 seconds on Render, so about 4.4 seconds are left for the weather and the heatmap together. Find out during the build, not first at Task 9.1.
+
+**Files:** Create `backend/trips/tests/time_big_trip.py`. It is a script, not a test, so the full check doesn't run it.
+
+- **The trip:** made up, the size of Los Angeles–New York, with 3 routes, about 115,000 route points in all and made-up forecasts. No real API calls. Time it with 25-mile checkpoints, and again with 10-mile ones as the worst case.
+- **What is timed:** our own calculations for each request, as the log counts them. For the weather and the heatmap that includes reading the forecasts and building the reply.
+- **X:** Render's 5.6 seconds divided by this Mac's time for the 25-mile routes. It is a rough "Render is X times slower".
+- **When:** the routes now, the weather at the end of Task 4.3 and the heatmap at the end of Task 6.1. Repeat all three at the end of Features 5 and 7, because both add calculations.
+- **The rule:** multiply each Mac time by X. If routes, weather and heatmap together pass 10 seconds, make the code faster without changing any result. **If they still pass 10 seconds, stop and ask.**
+- **For the report:** the Mac times, X and the Render estimates. Call them estimates. Task 9.1 still does the real timing on Render.
+
+- [ ] Write the script, time the routes at 25 and 10 miles, work out X, and save the numbers in section 6.
 
 ### Task 4.1: Risk levels
 
@@ -735,6 +751,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 
 - [ ] Tests first: a changing forecast gives each checkpoint the level for its arrival, not for departure. The load changes the level (40 mph at 40,000 and 45,000 lb). `Waiting` and `Busy` replies have no levels at all. Texts read "40.2 mph gusts", "18 mph wind", "0.10 in/hr" and "Missing". The note shows only when it should. 200 a day are allowed. The log line has two times and no place.
 - [ ] Run BE-TEST `trips`, see the new tests fail, write the code, see them pass.
+- [ ] Time the weather as in Task 4.0, at 25 and 10 miles, and follow its rule.
 
 ### Task 4.4: Weather on the page
 
@@ -742,7 +759,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 
 - `useWaitingQuery` asks again after the server's wait, using RTK Query's `pollingInterval`, which can be a function of the last reply. It counts refusals. After 3 refused waits, a fourth refusal shows the busy message. Waits that aren't refusals don't count.
 - **Loading:** step "Checking the weather", and "Getting the rest of the weather in 40 seconds" counting down.
-- **Error:** the busy message with Retry. The routes stay.
+- **Error:** the busy message with Retry. The routes stay. This needs its own retry, because `retry()` in `useTripSearch` would also ask TomTom again for backups that failed.
 
 - [ ] Tests first: it starts straight away with no backups, and otherwise only after they finish or fail. It waits the time the server sent. It stops when done, busy, failed or cancelled. Three refusals then done works. Four gives busy. Five planned waits then done works. Retry after busy repeats only the weather. No levels show while waiting.
 - [ ] Run FE-TEST on both files, see them fail, write the code, see them pass.
@@ -856,6 +873,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 4. Find a trip with bad weather today, with a 45,000 lb load. A route with No Travel miles should be listed last with its reason. If there is none today, use made-up weather and label it "faked".
 5. Seattle to Miami leaving in 10 days, with made-up replies (faked), because only one long trip can be real. Some checkpoints should be grey and say what is missing, like "Unknown: no wind, rain or snow forecast", with the leave-earlier message if the trip runs past the forecast.
 
+- [ ] Repeat the timing in Task 4.0.
 - [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Recommend the best route and explain why`.
 
 ---
@@ -872,8 +890,9 @@ Keep the test app, the test repository and the Worker secret as they are until T
 - `HeatmapSerializer`: up to 1,500 grid points and 1,800 checkpoints, a search hour in the last 3 hours.
 - `HeatmapView` shares the weather limit of 200 a day, gives waiting and busy replies like the weather, and logs the same two times.
 
-- [ ] Tests first: hours 0, 24 and 48 use the right forecast. Leaving at 2:20, hour 0 uses 3:00. A checkpoint reached at hour 5 has the same level here and in the weather reply. Its forecast is reused, so no request is sent for it. A partly fetched batch gives no levels. 984 grid points and 850 checkpoints finish in under 3 seconds on the Mac.
+- [ ] Tests first: hours 0, 24 and 48 use the right forecast. Leaving at 2:20, hour 0 uses 3:00. A checkpoint reached at hour 5 has the same level here and in the weather reply. Its forecast is reused, so no request is sent for it. A partly fetched batch gives no levels.
 - [ ] Run BE-TEST `trips`, see the new tests fail, write the code, see them pass.
+- [ ] Time the heatmap as in Task 4.0, at 25 and 10 miles, then add up routes, weather and heatmap and follow its rule. This replaces the earlier target of 3 seconds on the Mac, which could be far too slow on Render.
 
 ### Task 6.2: Squares and circles on the map
 
@@ -945,6 +964,7 @@ Keep the test app, the test repository and the Worker secret as they are until T
 3. Plan Los Angeles to New York. The truck should stop for 10 steps after 11 hours, and the message about 48 hours should show.
 4. Select another route. The truck should jump to it.
 
+- [ ] Repeat the timing in Task 4.0.
 - [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Add heatmap conditions and the truck marker`.
 
 ---
@@ -969,6 +989,7 @@ Messages were built with their features. This checks that none is missing.
 
 - [ ] Screenshots at 375 and 1280 px before a search, while loading, with results, with a card open and with nothing recommended. Nothing is cut off or covered, there is no sideways scrolling, and buttons are at least 44 px tall.
 - [ ] The whole form works with only a keyboard.
+- [ ] Decide three things found in Run 1: Clear (×) in the place boxes is 28 px, under the 44 px above. After Cancel, a screen reader loses its place, so maybe move to the Plan button. "Searching…" and "No match" may be read out twice.
 
 ### Task 8.3: Speed
 
@@ -988,7 +1009,7 @@ Messages were built with their features. This checks that none is missing.
 
 1. Look through the table of messages and screenshots.
 2. Use the app at phone size for a few minutes, on a short trip and a long one.
-3. Look at the speed numbers.
+3. Look at the speed numbers, and at the timing from Task 4.0: the Mac times, X and the Render estimates.
 
 - [ ] **Finish:** run the full check. When it passes, squash into one commit on `main`: `Check messages, sizes and speed`.
 
@@ -1083,7 +1104,8 @@ A Chrome window may not go as narrow as 375 px, so Playwright covers it, with ma
 **Files:** Modify `README.md`, `docs/requirements.md`, `docs/architecture.md`, the design spec.
 
 - [ ] README: replace the status, add the live link, a screenshot, how to set up and run the app, how to run every check, and what each setting is for. Keep the "How routes are judged" and "Known limits" sections, and check them against spec section 14.
-- [ ] Update the place counts and searches per hour with real truck routes and the final grid (Q26).
+- [ ] Update the place counts and searches per hour with real truck routes and the final grid (Q26). Made-up coast-to-coast trips with 10-mile checkpoints needed about 1,530 to 1,700 places, more than the 1,150 assumed.
+- [ ] Add a link to CC BY 4.0 and a note of any changes to the data, which [Open-Meteo's licence](https://open-meteo.com/en/licence) asks for.
 - [ ] Make a fresh clone in a scratch folder and follow only the README. The owner adds the key. Every check should pass and the app should run. Fix the README until it does.
 - [ ] Ask for a yes to commit. Suggested commit: `Finish the README`.
 
@@ -1162,44 +1184,6 @@ A Chrome window may not go as narrow as 375 px, so Playwright covers it, with ma
 
 Add what was found, and the command that makes it again. Clear it after each stop. Never put a secret or a live address here.
 
-- **Unlisted package:** `@testing-library/react` needs `@testing-library/dom`, which isn't on the approved list. npm installs it by itself, and `package-lock.json` fixes its version. To see it: `(cd frontend && npm ls @testing-library/dom)`.
-- **Time zone:** Django is set to UTC. Left unset, it uses America/Chicago, and the log times follow it.
-- **Allowed hosts:** Django checks `DJANGO_ALLOWED_HOSTS` only when something asks for the host, and nothing in the planned middleware does. It does no harm today, but don't count on it as protection.
-- **Repeated hour:** in the hour that happens twice in November, typing the current time can give "That time has passed", because a repeated time means the first one (Q29). It affects one hour a year. Nothing was changed.
-- **Place search text:** the plan didn't give the wording for a search that is too short or too long. It says "Type at least 3 letters" and "Type 200 letters or fewer".
-- **Time to try again:** the wait is rounded up to whole hours, so it never says too early.
-- **Quiet terminal:** Django's development server no longer prints each request, because those lines hold the place text.
-- **Errors the page never causes**, such as a wrong request type, keep the framework's own short reply.
-- **Visitor limits:** requests sent at the same moment can slip a few past a limit. If Render accepts IPv6 visitors, someone who changes address inside their own network gets a new limit. Nothing was found that says it does.
-- **To check with a real place search:** TomTom should send two-letter state codes, or places would be missing from the list. Also try a street, because TomTom's own page spells the street setting two ways (`XStr` and `Xstr`).
-- **Place box choices the plan left open:** there is no Retry after the daily limit or a refused text, because asking again can't help. Retry puts the cursor back in the box, which reopens a phone's keyboard. The same text typed again within about a minute is answered from the page's memory.
-- **Place box and screen readers:** "Searching…" and "No match" may be read out twice, because Material UI already announces them and the plan asks for `role="alert"` too. Nobody has tried it with a screen reader.
-- **After a failed Plan** the cursor moves to the first box that needs fixing. The plan didn't ask for this. Without it, a second failed Plan is silent for a screen reader.
-- **Clear (×) in the place boxes** is 28 px, under the 44 px the last screenshot step asks of buttons. Decide in Task 8.2.
-- **Build size warning:** Vite warns that the page's script is over 500 kB (594 kB, 190 kB compressed). To see it: `(cd frontend && npm run build)`.
-- **To check on a real iPhone:** the empty Departure box and its date picker. Only Chrome has been tried.
-- **Last two checkpoints close together:** a trip just past a multiple of the interval, such as 100.003 miles, gets one checkpoint at 100 miles and one at the destination. That follows the rule.
-- **Forecasts for the longest trips:** made-up coast-to-coast trips with 3 routes far apart and 10-mile checkpoints need about 1,530 to 1,700 places. No limit breaks for one trip. But the README's searches per hour and the plan's testing budget assume about 1,150 for Los Angeles–New York. Update them with real routes (Q26).
-- **One more file in Task 2.3:** it also changed `services/routes.py`, to share the point-to-line maths instead of copying it.
-- **To check with a real trip (routes):** TomTom accepts the departure time as we send it. A trip with no truck road gives "no route". Los Angeles–New York finishes within 60 seconds on Render. The map credit is TomTom's own text. If a backup route comes back in two parts, it is read properly. The docs say a circle never splits a route, and one we can't read is refused, never misread.
-- **Stuck requests:** after 60 seconds the driver gets the message, but the request keeps its thread and connection until TomTom finishes or goes silent. It should be rare. Nothing was changed.
-- **Staying in the US:** a route is dropped if TomTom lists any other country for it. A stretch TomTom lists under no country, such as open water, isn't noticed.
-- **One backup request fails:** the design says to tell the driver, but the plan's note only said other routes were too similar, much longer or left the US. With fewer than 3 routes, it now says "Couldn't look for another route. Showing the 2 we found.", which is the plan's own wording for failed backups. There is no Retry in this case (Q27).
-- **What counts towards 40 trips a day:** every request counts, including one refused for a mistake in the form. The page checks most mistakes first. A trip that needs backups counts as 2.
-- **Safety limits on what the page sends back:** a kept route can be at most 10,000 miles and 14 days of driving, and places must be in the lower 48's range. No real trip comes near these.
-- **Extra time and totals** are rounded separately, so they can differ by 0.1 hours. A tie at half of 0.1 isn't always rounded up. Task 5.1 asks for halves up in `recommendation.py`.
-- **Memory:** on a Mac, with 3 made-up routes of 60,000 points each, one routes request took 0.7 s and peaked at about 184 MB. Four at the same moment peaked at about 420 MB, five at about 500 MB and six at about 560 MB. Render has 512 MB, so about 6 coast-to-coast searches arriving together could restart the app, which also clears the visitor limits. That is unlikely for this app, so nothing was changed. Render hasn't been measured, so Task 3.3 now asks for its memory too.
-- **For Task 4.4:** the weather needs its own retry. `retry()` in `useTripSearch` would also ask TomTom again for backups that failed.
-- **Cancel and the keyboard:** after Cancel, the cursor's place is lost to a screen reader and nothing is read out. Keyboard users keep their place. Decide in Task 8.2 whether to move to the Plan button.
-- **Width of the routes that aren't selected:** the documents only say thinner. They are 0.8 to 2.5 px, or 1.8 to 4.5 px with the outline. The selected one is 1.2 to 4 px, or 2.5 to 7 px (Q30). Look at them on a real trip.
-- **Open-Meteo's credit is a link:** its [licence page](https://open-meteo.com/en/licence) asks for a link next to its data, so "Weather data by Open-Meteo.com" links there. The licence also asks for a link to CC BY 4.0 and a note of any changes. Put both in the README (Task 9.2).
-- **Map background, one missing tile:** if any tile fails, the message and Retry show and the good tiles stay. A tile that isn't found (404) counts as empty, and MapLibre doesn't report failed fonts.
-- **Map while loading:** the routes show at once on a plain background, and the real one is added when it arrives.
-- **Offline:** if the background fails with no connection, it says "Map background failed", not "You're offline".
-- **OpenFreeMap was never contacted in tests.** Its Positron style was read on GitHub only. Look at the real one on a real trip.
-- **Two silent blank maps, fixed in Task 2.7b:** some faulty background styles removed the routes, and graphics lost for good left an empty map. Both now show a message with Retry. One rare gap is left: if a style with faulty terrain arrives while the graphics are lost, the map is black when they return. A new search fixes it.
-- **New words and looks in Task 2.8:** the headings "Routes" and "Checkpoints on Route 1". The checkpoint heading stays at the top while the list scrolls. On a wide screen the map fills the height and stays in view.
-- **Turning the phone or tablet:** the map fits all the routes again, unless the driver has moved it. Then it keeps their view, so a trip end can be out of sight.
-- **Turning was only tested by changing Chrome's window size.** Turn a real phone with a trip on the map. Check too that the map stays still when the address bar hides.
-- **Render turns on the access log, which would record place texts.** Task 3.1 found it in Render's docs, so the start command is now different from the approved one: it starts with `GUNICORN_CMD_ARGS=`. Checked on the Mac with Render's value set: no request lines. Check the real log in Task 3.3.
-- **Build time and size:** 66 seconds on the Mac with nothing saved from before. Render may be slower, and allows 500 build minutes a month.
+The notes from Run 1 were cleared after Stop 1. They are in this file at commit `f3c48de`. What later tasks still need was moved into those tasks.
+
+- **Not tried yet:** an iPhone, and whether the map stays still when a phone's address bar hides.

@@ -165,7 +165,7 @@ in plain words, plus the field name for form errors. The page shows the message.
 - One Gunicorn process with 8 threads, on Render's free plan. More processes would
   each have their own forecasts and limits.
 - Python and Node are pinned. `build.sh` stops the build if Node isn't the version in
-  `.nvmrc`, because Render's docs don't say whether a Python service follows that file (Q34).
+  `.nvmrc`. Render follows that file today, but its docs don't promise it (Q34).
 - WhiteNoise serves the built page. In a small test, code files were cached for good,
   `index.html` for 1 minute, and API replies were compressed. This needs
   `WHITENOISE_IMMUTABLE_FILE_TEST` set to match Vite's file names, and Django's
@@ -196,8 +196,8 @@ would record place texts.
 | `WORKER_SECRET` | The same value as on Cloudflare |
 | `NUM_PROXIES` | `3` |
 
-**Early Render check, as soon as place search and routes work.** TomTom has only been tested
-from a Mac, so this checks it from Render before we build the weather. You do these steps, and never
+**Early Render check: passed on 26 December 2026** (results in Q31). It checked TomTom from Render
+before the weather was built. These are the steps, to set the service up again if needed. Never
 share a secret in chat.
 
 1. Check that the workspace's build pipeline settings still show "$0 monthly spend limit".
